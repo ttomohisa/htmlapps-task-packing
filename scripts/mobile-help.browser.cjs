@@ -5,7 +5,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
-const buildSelector = '#helpDialog .dialog-body > p:last-child';
+const config = require('../app.config.json');
+const repositoryUrl = 'https://github.com/' + config.repository.owner + '/' + config.repository.name;
+const normalize = text => text.trim().replace(/\r\n/g, '\n');
+const license = normalize(fs.readFileSync(path.resolve(__dirname, '../LICENSE'), 'utf8'));
+const fits = element => element.scrollWidth <= element.clientWidth + 1;
 
 async function main() {
   const results = path.resolve(__dirname, '..', 'test-results', 'mobile-help');
@@ -14,8 +18,8 @@ async function main() {
   try {
     for (const file of ['dist/index.html', 'dist/index.self-extract.html', 'task-packing.html']) {
       for (const language of ['ja', 'en']) {
-        for (const [width, height] of [[1360, 900], [601, 568], [600, 568], [360, 640], [320, 568], [393, 252]]) {
-          const context = await browser.newContext({ viewport: { width, height }, locale: language, reducedMotion: 'reduce' });
+        for (const [width, height] of [[1360, 900], [601, 568], [600, 568], [390, 844], [360, 640], [320, 568], [393, 252]]) {
+          const context = await browser.newContext({ viewport: { width, height }, locale: language, reducedMotion: 'reduce', offline: true });
           const page = await context.newPage();
           const errors = [], requests = [];
           page.on('pageerror', error => errors.push(error.message));
@@ -35,9 +39,15 @@ async function main() {
               return box.left >= 0 && box.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1
                 && [...range.getClientRects()].every(rect => rect.left >= box.left - 1 && rect.right <= box.right + 1 && rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1);
             }), label + ': badge text fits');
-            assert.equal(await page.locator('main #buildVersion').count(), 0, label);
+            const brand = page.locator('header .brand-name');
+            assert.equal((await brand.textContent()).trim(), language === 'ja' ? config.nameJa : config.name, label + ': name only');
+            assert.ok(await brand.evaluate(fits), label + ': full app name');
+            assert.equal(await page.locator('header .brand-meta, header .version-badge, .page-intro h2, main #buildVersion').count(), 0, label);
+            assert.equal(await page.locator('#footerVersion').textContent(), 'v' + config.version, label);
+            assert.equal(await page.locator('#footerLicense').textContent(), 'MIT License', label);
+            assert.equal(await page.locator('#footerRepo').getAttribute('href'), repositoryUrl, label);
+            assert.equal(await page.locator('#footerRepo').getAttribute('rel'), 'noopener noreferrer', label);
             assert.equal(await page.locator('footer').isVisible(), width > 600, label);
-            if (width > 600) assert.equal(await page.locator('footer [data-i18n="footer"]').textContent(), language === 'en' ? 'Packing lists stay in the browser' : 'パッキングリストはブラウザー内で完結', label + ': footer translation');
             assert.equal(await page.locator('.mobile-bottom-bar').isVisible(), width <= 600, label + ': functional navigation preserved');
 
             const pageWidth = await page.evaluate(() => ({
@@ -51,23 +61,37 @@ async function main() {
               }; })
             }));
             if (pageWidth.scrollWidth > width) console.log('PAGE_OVERFLOW ' + label + ' ' + JSON.stringify(pageWidth));
-            // Immutable base 20ff6892 has identical styles and task rendering.
-            // Its English task-action row makes cards end at x=389.640625 on
-            // the measured 320/360px phones. Do not change unrelated task-card UI.
-            if (language === 'en' && [320, 360].includes(width)) {
-              const cardRight = await page.locator('#taskList .task-card').evaluateAll(cards => Math.max(...cards.map(card => card.getBoundingClientRect().right)));
-              assert.ok(pageWidth.scrollWidth <= 390 && cardRight <= 390, label + ': no growth beyond known task-card overflow');
-              assert.ok(pageWidth.scrollWidth <= Math.max(width, Math.ceil(cardRight)), label + ': overflow attributable to existing cards');
-            } else assert.ok(pageWidth.scrollWidth <= width, label + ': page width');
+            assert.ok(pageWidth.scrollWidth <= width, label + ': page width');
+            for (const selector of ['#taskList', '.filter-row']) {
+              assert.ok(await page.locator(selector).evaluate(fits), label + ': ' + selector + ' width');
+            }
+            if (width === 601) {
+              // A narrow desktop board used to cover the list view controls.
+              await page.locator('#taskViewRowButton').click();
+              assert.ok(await page.locator('#taskList.is-row-view').isVisible(), label + ': row view');
+              await page.locator('#taskViewCardButton').click();
+              assert.equal(await page.locator('#taskList.is-row-view').count(), 0, label + ': card view');
+            }
 
-            await page.locator('#helpButton').click();
+            const openHelp = page.locator('#helpButton');
+            await openHelp.press('Enter');
+            assert.equal(await page.evaluate(() => document.activeElement.id), 'closeHelpButton', label + ': Help focus');
             const body = page.locator('#helpDialog .dialog-body');
-            assert.ok(await body.evaluate(el => el.lastElementChild.contains(document.querySelector('#buildVersion'))), label + ': build is final body child');
-            assert.equal(await page.locator(buildSelector).count(), 1, label);
-            assert.equal(await page.locator(buildSelector).isVisible(), true, label);
-            for (const id of ['buildVersion', 'builtAt']) assert.equal(await page.locator('#' + id).count(), 1, label);
-
-            for (const id of ['buildVersion', 'builtAt']) assert.ok(!['', '-', '—'].includes((await page.locator('#' + id).innerText()).trim()), label + ': populated ' + id);
+            const about = body.locator(':scope > details.help-build-info:last-child');
+            const summary = about.locator(':scope > summary');
+            assert.equal(await summary.locator('[data-i18n="buildInfo"]').textContent(), language === 'ja' ? 'アプリ情報' : 'About this app', label);
+            assert.equal(await summary.locator('svg.about-icon circle[r="9"]').count(), 1, label + ': info icon');
+            assert.equal(await about.locator('#buildVersion').isVisible(), false, label + ': initially collapsed');
+            await summary.press('Enter');
+            assert.ok(await about.locator('#buildVersion').isVisible(), label + ': keyboard opens info without closing Help');
+            for (const id of ['buildVersion', 'appLicense', 'builtAt', 'appLicenseText']) {
+              assert.equal(await page.locator('#' + id).count(), 1, label + ': unique ' + id);
+            }
+            assert.equal(await about.locator('#buildVersion').textContent(), config.version, label);
+            assert.equal(await about.locator('#appLicense').textContent(), 'MIT License', label);
+            const generated = await page.evaluate(() => window.StandaloneAssets.manifest.generatedAtUtc);
+            const utc = new Date(generated).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+            assert.equal(await about.locator('#builtAt').textContent(), utc, label + ': UTC build time');
             await page.locator('#helpDialog .dialog-card').evaluate(el => { el.scrollTop = el.scrollHeight; });
             const finalItem = page.locator('#builtAt');
             const finalBox = await finalItem.boundingBox(), bodyBox = await page.locator('#helpDialog .dialog-card').boundingBox();
@@ -82,6 +106,13 @@ async function main() {
             const dialogBox = await page.locator('#helpDialog').boundingBox();
             assert.ok(finalBox.y >= dialogBox.y - 1 && finalBox.y + finalBox.height <= dialogBox.y + dialogBox.height + 1, label + ': final item inside dialog');
             assert.ok(dialogBox.y > 1, label + ': top coordinate is genuine backdrop');
+            await about.locator('.license-details > summary').press('Space');
+            const fullText = about.locator('#appLicenseText');
+            assert.ok(await fullText.isVisible(), label + ': full license disclosure');
+            assert.equal(normalize(await fullText.textContent()), license, label + ': license matches LICENSE');
+            await fullText.evaluate(el => el.scrollIntoView({ block: 'end' }));
+            assert.ok(await fullText.evaluate(fits), label + ': license wraps');
+            assert.ok(await fullText.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight + 1), label + ': license end reachable');
             const beforeScroll = await page.evaluate(() => scrollY);
             await page.mouse.move(2, 1);
             await page.mouse.wheel(0, 400);
@@ -89,22 +120,41 @@ async function main() {
             assert.equal(await page.evaluate(() => scrollY), beforeScroll, label + ': background locked');
             await page.keyboard.press('Escape');
             assert.equal(await page.locator('#helpDialog').isVisible(), false, label + ': Escape');
-            await page.locator('#helpButton').click();
+            assert.ok(await openHelp.evaluate(el => document.activeElement === el), label + ': focus restored');
+            assert.notEqual(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY), 'hidden', label + ': scroll restored');
+            await openHelp.click();
+            assert.equal(await body.locator('details[open]').count(), 0, label + ': disclosures reset on reopen');
+            assert.equal(await page.locator('#helpDialog .dialog-card').evaluate(el => el.scrollTop), 0, label + ': reopen at top');
             await page.locator('#closeHelpButton').click();
             assert.equal(await page.locator('#helpDialog').isVisible(), false, label + ': reopen and Close');
             await page.locator('#helpButton').click();
             await page.mouse.click(2, 1);
             assert.equal(await page.locator('#helpDialog').isVisible(), false, label + ': backdrop');
-            if (language === 'en' && width === 1360 && file.startsWith('dist/')) {
+            if (language === 'en' && [320, 1360].includes(width) && file.startsWith('dist/')) {
               const before = await page.locator('#taskList [data-task-id]').count();
               assert.ok(before > 0, label + ': built-in sample tasks');
               await page.locator('#addTaskButton').click();
-              await page.locator('#taskTitleInput').fill('Synthetic Help regression task');
-              await page.locator('#taskNoteInput').fill('Created only in this isolated browser context.');
+              const title = 'W'.repeat(120);
+              await page.locator('#taskTitleInput').fill(title);
+              await page.locator('#taskNoteInput').fill('n'.repeat(400));
               await page.locator('#saveTaskButton').click();
               assert.equal(await page.locator('#taskDialog').isVisible(), false, label + ': save closes task form');
-              assert.ok((await page.locator('#taskList').innerText()).includes('Synthetic Help regression task'), label + ': task added');
+              const task = page.locator('#taskList .task-card').filter({ hasText: title });
+              assert.ok(await task.isVisible(), label + ': task added');
               assert.equal(await page.locator('#taskList [data-task-id]').count(), before + 1);
+              await task.locator('[data-action="details"]').press('Enter');
+              assert.equal(await page.locator('#taskDetailTitle').textContent(), title, label + ': full title');
+              assert.ok(await page.locator('#taskDetailDialog .dialog-card').evaluate(fits), label + ': unbroken title fits');
+              const close = page.locator('#taskDetailClose');
+              assert.ok(await close.evaluate(el => {
+                const r = el.getBoundingClientRect();
+                return r.x >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+              }), label + ': task detail close visible');
+              await close.click();
+              await task.locator('[data-action="delete"]').press('Enter');
+              assert.ok(await page.locator('#appConfirmDialog .dialog-card').evaluate(fits), label + ': title in delete confirmation fits');
+              await page.locator('#appConfirmCancel').click();
+              assert.ok(await task.isVisible(), label + ': cancel keeps task');
             }
             assert.deepEqual(errors, [], label + ': console errors');
             assert.deepEqual(requests, [], label + ': external runtime requests');

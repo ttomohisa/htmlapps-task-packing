@@ -1,18 +1,15 @@
-# Offline Verification
+# Offline verification
 
-1. Run `build-standalone.bat`.
-2. Open `dist/index.html` and `dist/index.self-extract.html` directly.
-3. Open browser developer tools and clear the Network panel.
-4. Enable offline mode or disconnect the device.
-5. Reload the local HTML.
-6. Exercise every core input, editing, preview, worker, and export flow.
-7. Confirm there is no failed external resource request and no console error.
-8. Change the suggested output filename, export, and confirm both the filename and file contents are correct.
-9. If the app can replace its primary input while processing, change the input mid-process and confirm no stale result from the old input appears.
-10. Confirm output files still open correctly.
+1. On Windows, run `build-standalone.bat`. Open `dist/index.html`, `dist/index.self-extract.html` and the checked-in `task-packing.html` directly in a fresh browser profile. Use only sample data.
+2. Open developer tools, clear the Network panel, enable offline mode and reload each local file. Check that the app works without external requests or console errors.
+3. In Japanese and English, switch languages with a search in progress. Verify that the search and tasks remain, the header has no version, and the introduction is a single sentence.
+4. At 601px and above, check the local-processing badge and the footer version, MIT license and GitHub link. Check the link target without opening it. At 600px and below, confirm that the badge and footer are hidden and that all four bottom tabs work.
+5. Open **?**. Verify that privacy, storage and backup warnings are available at both widths. Expand **アプリ情報 / About this app** at the end. Check the version against `app.config.json`, the full MIT text against `LICENSE`, and the displayed UTC date and minute against the HTML’s embedded build manifest. Check keyboard access, scrolling and dismissal with Escape, the close button and a backdrop click.
+6. Add a task, place it, complete it and undo completion. Save the board as a PNG and verify the image. Where Document Picture-in-Picture is available, check completion and Undo in Mini board. Otherwise its button should be hidden.
+7. Set the backup filename to `offline-check`. Save `offline-check.json` and check its tasks, placements and history. Edit a task and restore the saved JSON. The saved state should replace the edit. An invalid JSON file must leave the current state untouched.
+8. Where supported, copy a small URL backup and open it in a new tab on the same machine. Verify that cancellation keeps the current data and confirmation restores the backup. Do not share the URL: it contains unencrypted data and may include a local file path.
 
-For GitHub Pages, one initial request downloads the HTML. Clear the Network panel after the page has loaded, then test the complete app flow.
-
+For GitHub Pages, load the HTML online first. Clear the Network panel, enable offline mode and exercise the app without reloading the hosted page or following external links.
 
 ## Self-extracting variant
 

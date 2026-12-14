@@ -1,13 +1,18 @@
-Single HTML App Template
-========================
+Task Packing
+============
 
-1. Read README.ja.md.
-2. Rewrite APP_SPEC.md for the new application.
-3. Update app.config.json.
-4. Inspect components/ and reuse generic UI snippets where they fit: Undo toast for reversible actions, confirmation dialog for irreversible/high-risk actions, compact popover menus, preset/custom numeric settings, async source guards, and the mobile bottom bar when persistent smartphone navigation/actions help; for long 3-5 group smartphone tools, prefer its page-tab mode over one long stacked page.
-5. Give the repository to the coding LLM and tell it to read AGENTS.md first.
-6. If the app exports files, make the output filename user-editable before export.
-7. Run build-standalone.bat on Windows.
-8. Review dist\build-size-report.json, then open dist\index.html and dist\index.self-extract.html directly and test both with the network disabled.
+タスクの登録・配置にサーバーやアカウントは不要です。
+1. task-packing.html をブラウザーで開きます。
+2. 「追加」で名前と大きさを決め、ボードに配置します。
+3. 保存しておきたいデータは「ボードとデータ」で JSON に書き出します。
 
-Do not edit either generated HTML in dist\ manually.
+使い方と注意事項は右上の「？」、バージョン・ライセンス・生成日時（UTC）は
+その末尾の「アプリ情報」で確認できます。詳しくは README.ja.md をご覧ください。
+
+No server or account is needed.
+1. Open task-packing.html in your browser.
+2. Select Add, enter a task name, choose a size and place the task on the board.
+3. Save a JSON backup from Board & data to keep a portable copy.
+
+Open ? for instructions and privacy notes. Expand About this app at the end
+for the version, license and UTC build time. See README.md for details.

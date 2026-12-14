@@ -58,7 +58,7 @@ Normal ToDo lists can grow without limit. Task Packing keeps a normal task inven
 - Built-in sample tasks are explicitly tagged. While any remain, a dismiss-on-cleanup banner appears at the top of the task list with **Clear sample data**; it removes only sample tasks/history and offers toast Undo. Editing or duplicating a sample task produces normal user data. Legacy sample detection applies only to records whose sample flag is missing; an explicit false survives reload, Undo, and JSON restore.
 - Task deletion and full reset use the reusable confirmation dialog. Full reset explicitly warns that sample data will be recreated.
 - Persist active tasks, history, importance, board settings, and placements in localStorage when available.
-- Export/import a JSON backup using schema version 1. JSON remains the primary portable backup.
+- JSON is the primary portable backup (schema version 1). Choosing a valid JSON file replaces the current state without a separate confirmation.
 - Optionally gzip-compress the same schema-version-1 state with the browser-native CompressionStream API, Base64URL-encode the compressed bytes, and store them in the URL fragment for small transfers. URL backup must be presented as secondary, must warn that compression is not encryption, and must confirm before restoring over local state.
 - Switch Japanese and English without reload.
 - Runtime network access is blocked.
@@ -67,8 +67,8 @@ Normal ToDo lists can grow without limit. Task Packing keeps a normal task inven
 
 - All task data, completion history, and layout state remain in browser memory/localStorage.
 - No login, analytics, telemetry, server storage, or runtime API request.
-- JSON download/upload occurs only from explicit user action.
-- URL backup is also explicit-only, keeps its gzip-compressed payload in the URL fragment, and must be treated as encoded—not encrypted—data.
+- JSON file import and export require an explicit user action and do not involve a server.
+- **Copy URL** uses the current address (including its path and query) plus `#tp-backup=` and the compressed, unencrypted backup. Copying stops if the full URL exceeds 50,000 characters. A `file://` URL includes the local path and does not transfer the HTML file.
 
 ## 6. Non-goals
 
@@ -81,18 +81,16 @@ Normal ToDo lists can grow without limit. Task Packing keeps a normal task inven
 
 ## 7. UX and accessibility
 
-- Header language control shows the target EN / JA, with matching localized aria-label and title (`英語に切り替え` / `Switch to Japanese`). Switching language preserves current data and useful UI state. Privacy remains `完全ローカル処理` / `Fully local processing`, and Help is localized.
-
+- The sticky header shows the app icon and name, the target language (EN / JA) and Help, with no version or subtitle. A single localized sentence below it describes sizing tasks and placing them on the board. Do not add a second headline.
+- The language control has a localized aria-label and title (`英語に切り替え` / `Switch to Japanese`). Switching language preserves current data and useful UI state.
 - Desktop: task list and completion history at left, capacity board at right, settings below. Task list starts expanded; Completion history starts collapsed; both are independently collapsible.
-- Smartphone: four bottom tabs (Tasks / Board / History / Settings); only one page is shown at a time. Selecting a tab scrolls its panel top to 8px below the measured sticky header, respecting reduced motion. Short panels retain enough height for that scroll target. The app footer is hidden on smartphones.
+- Smartphone: four bottom tabs (Tasks / Board / History / Settings); only one page is shown at a time. Selecting a tab scrolls its panel top to 8px below the measured sticky header, respecting reduced motion. Short panels retain enough height for that scroll target. At 600px and below, hide the app footer and `完全ローカル処理` / `Fully local processing` badge, but keep the privacy guidance and app information accessible in Help.
 - Smartphone Board has an Add button beside its title. It opens the shared Add form without changing tabs; Save, Cancel, Close, and Escape retain the Board. Saving creates and places a task atomically in the first suitable free region using the existing first-fit rules and current occupancy. If no region fits, retain the draft and show a localized instruction to reduce the size or cancel and rearrange/enlarge the board; create no task. Existing validation, persistence, and single-step Undo apply. List Add and Duplicate still create unplaced tasks. No schema-1 changes.
-- Header/intro title font sizes remain language-independent. Use 100% text-size-adjust (including the WebKit prefix) to normalize mobile automatic text inflation while preserving browser zoom; mark the unchanged English product name with lang="en".
-- Help retains the detailed basic-operation and notes prose, with mobile Board Add described as direct placement. Keep privacy, storage/data-loss, backup validation, board resize/drag, limits, mini-board, and offline notes. Do not reintroduce the removed language-switching or Help-dismissal instructions.
-- The Japanese intro headline is 「やることをキャパの中に収める」. Help omits language-switch and dismissal boilerplate while retaining actual usage, privacy, backup, and data-loss guidance.
+- Header and lead font sizes remain language-independent. Use 100% text-size-adjust (including the WebKit prefix) to normalize mobile automatic text inflation while preserving browser zoom; mark the unchanged English product name with lang="en".
+- Help explains the main operations, including direct placement with mobile Board Add. Keep privacy, storage/data-loss, backup validation, board resize/drag, limits, mini-board, and offline notes. Do not reintroduce the removed language-switching or Help-dismissal instructions.
 - Mobile multi-placement must work without HTML drag-and-drop and must validate capacity before committing.
 - Visible keyboard focus, accessible Details/Complete labels, and keyboard-selectable board tasks.
 - Native Help, task, detail, and confirmation dialogs lock both document scroll containers while modal. Their existing scrolling cards and sticky headers remain unchanged; closing restores normal page scrolling.
-- Initial header and build-information version labels match the app configuration.
 - Respect `prefers-reduced-motion`.
 - Do not use emoji as primary iconography.
 
@@ -116,7 +114,7 @@ Current stable desktop and mobile Chromium, Firefox, and Safari. Direct `file://
 - Important-only combines correctly with each placement status and title/note search in both languages and both list views; no-match and empty-list messages remain distinct. Importance edits, completion, and Undo immediately update filtered membership.
 - Reset all clears the filters and search and visibly/semantically selects All. A canceled reset preserves them.
 - Mini Undo of B from A,B,C restores A,B,C; restored order and fields survive localStorage reload and JSON backup. Newer changes to other tasks/history/board remain intact and existing capacity and placement checks still apply.
-- Task list supports two presentation modes: the default information-rich card view and a compact single-row view. The choice is stored as a local UI preference and does not change backup schema version 1.
+- Task list supports two presentation modes: the default information-rich card view and a compact single-row view. Place the toggle beside search and keep all filters and card actions within their panel in both languages. The choice is stored as a local UI preference and does not change backup schema version 1.
 - Important state persists and changes board-block color.
 - Duplicating placed/unplaced/history tasks preserves editable fields, including custom 8×8 and Important, without sharing identity, placement, completion, or sample status. Repeated saves create independent copies; Undo removes the most recent copy.
 - Saving/restoring the 500th active task and completing the 500th history entry succeeds; attempts beyond either limit are rejected without mutation or silent loss on reload.
@@ -146,4 +144,4 @@ Current stable desktop and mobile Chromium, Firefox, and Safari. Direct `file://
 
 ## Build information placement
 
-Keep existing build metadata at the very end of How to use & Notes, not the main page. Preserve the existing smartphone footer breakpoint and any existing mobile build hiding.
+On desktop, show the local-processing badge beside the lead. The footer shows the configured version, MIT License and a GitHub repository link. On both desktop and mobile, end **使い方と注意事項 / How to use & notes** with an **アプリ情報 / About this app** disclosure. It shows the configured version, MIT license with its full text, and the UTC build timestamp from the manifest. Keep the timestamp out of the header and footer.

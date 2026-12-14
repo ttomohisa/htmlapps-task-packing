@@ -7,13 +7,7 @@
 
 [日本語版 README](README.ja.md)
 
-A local-first visual ToDo app that gives every task a physical size and asks you to fit your work onto a finite-capacity board.
-
-Instead of letting an endless backlog make everything look equally possible, Task Packing separates the **task list** from the **capacity board**. Keep tasks in the list, decide how large they feel, and place only what actually fits.
-
-Use **EN / JA** in the header to switch language without clearing your search or saved data. The adjacent Help button and local-processing badge follow the selected language. Help explains basic operations, privacy, backups, and data-loss precautions.
-
-Close Help with its Close button, Escape, or a click on the backdrop.
+Size each task by effort and see what fits on the board. Unplaced tasks stay in your list.
 
 ## 🚀 Live demo
 
@@ -58,7 +52,7 @@ Open the [GitHub Pages demo](https://ttomohisa.github.io/htmlapps-task-packing/)
 
 ### Use the standalone HTML
 
-1. Download `dist/index.html` from this repository or from a release artifact.
+1. Open [task-packing.html](task-packing.html) on GitHub and select **Download raw file**.
 2. Open it in a current desktop or mobile browser.
 3. Add tasks and start placing them on the board.
 
@@ -66,9 +60,11 @@ The core app does not require a local web server. The optional **Mini board** de
 
 ## Usage
 
-On mobile, the bottom tabs move to the selected panel just below the fixed header. The app footer is hidden to keep the workspace clear.
+Use **EN / JA** to switch languages without losing your search or saved data. Open **? → How to use & notes** for privacy and backup guidance. Expand **About this app** at the end for the version, MIT license and UTC build time. Close Help with **×**, Escape, or a click outside the dialog.
 
-1. Add a task from the task list, or from the Board heading on mobile. The same Add form opens; saving from Board keeps that tab selected and places the new task in the first suitable free area. If it does not fit, the draft stays open: reduce its size, or cancel and rearrange or enlarge the board. Adding from the task list still creates an unplaced task. Use the card/row toggle beside the filters when you want either richer context or a denser one-line overview.
+On desktop, the footer shows the version, MIT license and GitHub link. On phones, the footer and **Fully local processing** badge are hidden. Use the bottom tabs to switch panels.
+
+1. Add a task from the task list, or from the Board heading on mobile. The same Add form opens; saving from Board keeps that tab selected and places the new task in the first suitable free area. If it does not fit, the draft stays open: reduce its size, or cancel and rearrange or enlarge the board. Adding from the task list still creates an unplaced task. Switch between **Cards** and **Rows** next to the search field.
 2. Choose its size. Use XS–XL for quick sizing, or choose **Other** to reveal custom width/height fields.
 3. Optionally mark the task as **Important** and add a note.
 4. On desktop, drag an unplaced task onto the board. The **Place** action can also auto-place a single task into the first suitable free area.
@@ -115,15 +111,19 @@ Completion history is independent from the active task list. Completing a task r
 
 ### Mini board
 
-**Mini board** uses the Document Picture-in-Picture API. When supported, it opens the capacity board in a small always-on-top window, shows task notes when a tile has enough room, and lets you complete tasks without keeping the main tab visible. The Mini board also includes an Undo action for the latest task completed from that window.
+Keep the Task Packing tab open while you work in another tab. **Mini board** stays on top and shows notes where space allows. You can complete tasks there and undo the latest completion from that window.
 
-This is an optional enhancement. When Document Picture-in-Picture is unavailable, the Mini board button is not shown; the normal board and all core functionality remain available.
+Undo returns the task to its previous list position without rolling back other edits. If its old space is no longer available, the task returns unplaced.
 
 ### URL backup (secondary)
 
-For small data sets, **Copy URL** serializes the same schema-version-1 backup state, compresses it with browser-native **gzip (`CompressionStream`)**, Base64URL-encodes the compressed bytes, and stores them in the URL fragment (`#...`). Opening that URL decompresses the fragment locally and asks before replacing the current local state. The fragment is not sent as part of the HTTP request, but compression is **not encryption**, so do not use it for sensitive task text. Long backups should use JSON instead.
+**Copy URL** puts the entire backup, including notes and history, after `#tp-backup=` in the current address. The app uses gzip and Base64URL. The browser leaves this fragment out of HTTP requests, but **the data is not encrypted**. Anyone with the URL can read it. Opening the link in a new tab asks before replacing your data.
+
+Use JSON for sensitive tasks, long backups, or transfers from a local HTML file. A `file://` link includes the local path, not the app itself. The app won’t copy URLs longer than 50,000 characters.
 
 ## JSON backup format
+
+Choose **Board & data → Save** to download a JSON backup. **Restore JSON** replaces the current data as soon as you choose a valid file. Save a copy first if you want to keep it.
 
 Backups use schema version `1` and contain the board dimensions, active task order, task sizes, Important flags, valid placements, notes, and completion history.
 
@@ -187,7 +187,7 @@ The build generates the readable and self-extracting standalone HTML files in `d
 Task Packing is designed for local task data.
 
 - No account, analytics, telemetry, cloud sync, or server-side task storage.
-- Task data and completion history stay in browser memory/localStorage unless you explicitly export JSON or create a URL backup. URL backup data is gzip-compressed and Base64URL-encoded in the fragment; it is not encrypted.
+- Tasks and history stay in this browser unless you export them. A JSON backup is a plain-text file that includes notes and history. A board PNG can also show task names and notes. Check the contents before sharing.
 - JSON restore reads only the file you choose.
 - The generated HTML includes a Content Security Policy with `connect-src 'none'`.
 - There are currently no third-party runtime dependencies.
@@ -198,9 +198,7 @@ GitHub Pages naturally requires the initial HTML request. After the app has load
 
 - Core task, board, history, backup, and language features target current Chromium, Firefox, and Safari releases.
 - Board tasks support both mouse and touch: click/tap opens details, while dragging moves the block. Touch movement uses Pointer Events with a Touch Events fallback; multi-task placement is handled through the dedicated mobile selection flow.
-- Mini Undo returns the completed task to its previous list index without rolling back later edits to other tasks. If its old board position is occupied or outside the resized board, it returns unplaced.
-
-Document Picture-in-Picture is not available in every browser; Mini board is therefore an optional enhancement.
+- The **Mini board** button appears only when the browser provides Document Picture-in-Picture. The main board works without it.
 - URL backup requires the browser's `CompressionStream` / `DecompressionStream`; use JSON backup when those APIs are unavailable.
 - localStorage can be removed when browser/site data is cleared. Export JSON backups for data you need to keep; URL backup is intended only as a secondary option for small data sets.
 - Very large task lists remain local to the browser; this app is intentionally a personal planning tool rather than a team/project database.

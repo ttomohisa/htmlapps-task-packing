@@ -43,7 +43,7 @@ function boot(input = saved(), language = 'en', { lists = false, mobile = false 
   const $$ = selector => all.filter(el => { if (selector.includes('.size-preset')) return selector.includes('[data-w]') ? el.dataset.w : selector.includes('[data-custom]') ? el.dataset.custom : el.dataset.w || el.dataset.custom; if (selector.startsWith('.filter-chip')) return el.classList.contains('filter-chip') && (!selector.includes('[data-filter]') || el.dataset.filter); if (selector === '.task-view-button') return el.classList.contains('task-view-button'); const attr = selector.match(/^\[data-([\w-]+)\]$/); return attr ? el.dataset[attr[1].replace(/-([a-z])/g, (_, char) => char.toUpperCase())] !== undefined : false; });
   const context = vm.createContext({ $, $$, document, Date: class extends Date { static now() { return ++now; } }, crypto: { randomUUID: () => `copy-${++nextId}` }, requestAnimationFrame: fn => fn(), window: { matchMedia: () => ({ matches: mobile }) }, localStorage: { getItem: key => key === 'task-packing:state-v1' ? stored : preferences.get(key) ?? null, setItem: (key, value) => { if (key === 'task-packing:state-v1') stored = value; else preferences.set(key,value); } }, AppConfirm: { ask: async () => true }, showToast: (message, options = {}) => { toast = { message, ...options }; }, APP_CONFIG: config, BUILD_MANIFEST: {}, renderAll() {}, renderTaskList() {}, renderMiniBoard() {}, renderMiniBoardButton() {}, renderHistory() {}, renderBoard() {}, renderSettings() {}, renderPanelCollapse() {}, renderBulkControls() {}, endDrag() {}, detectLanguage: () => language, resetDragState() {}, setBulkMode() {}, AppToast: { dismiss() { toast=null; } }, location: { hash: '' }, clearBackupHash() {}, supportsCompressedUrlBackup: () => true, decodeBackupPayload: async () => ({}), console });
   const functions = ['t','readStorage','writeStorage','sampleBlueprintIndex','migrateLegacySamples','normalizeState','clampInt','saveState','snapshot','restoreSnapshot','uid','isPlaced','getTask','area','occupancy','findFirstFit','canPlace','sanitizePlacements','getDetailTask','openTaskDetail','closeTaskDetail','renderTaskDetail','escapeHtml','isPresetSize','setCustomSizeVisible','openTaskDialog','closeTaskDialog','updateSizePresetState','submitTask','completeTask','restoreCompletedTask','hasSampleData','clearSampleData','backupData','importBackup','duplicateTask','undoMiniCompletion','validateBackup','applyBackupState','restoreBackupFromUrl','resetAll','reorderTask','moveTaskToEnd'];
-  if (lists) functions.push('renderBoard','largestFreeRectangle','renderTaskList','renderTaskFilters','renderAll','renderBulkControls','setBulkMode','toggleBulkTask','setTaskViewMode','applyLanguage');
+  if (lists) functions.push('renderBoard','largestFreeRectangle','renderTaskList','renderHistory','renderTaskFilters','renderAll','renderBulkControls','setBulkMode','toggleBulkTask','setTaskViewMode','applyLanguage');
   const lines = html.split('\n');
   const source = functions.map(name => { const start = lines.findIndex(line => new RegExp(`^      (?:async )?function ${name}\\(`).test(line)); if (start < 0) return ''; let end = start + 1; if (name === 'renderTaskList' || name === 'renderBoard') while (end < lines.length && !/^      (?:async )?function /.test(lines[end])) end++; return lines.slice(start, end).join('\n'); }).join('\n');
   const translations = html.slice(html.indexOf('const translations='), html.indexOf('const $='));
@@ -52,7 +52,7 @@ function boot(input = saved(), language = 'en', { lists = false, mobile = false 
   const run = code => vm.runInContext(code, context);
   if (lists) {
     for (const line of lines.filter(line => line.trimStart().startsWith("$('#taskSearch').addEventListener") || line.trimStart().startsWith("$('#importantFilterButton').addEventListener"))) run(line);
-    for (const line of lines.filter(line => /^      \$\('#(?:languageButton|helpButton|helpDialog|versionBadge)'\)/.test(line))) run(line);
+    for (const line of lines.filter(line => /^      \$\('#(?:languageButton|helpButton|closeHelpButton|helpDialog|footerVersion|buildVersion)'\)/.test(line))) run(line);
     run('renderAll()');
   }
   return { el: id => nodes.get(id), document, run, preferences, chips: () => all.filter(el => el.dataset.filter), visible: () => nodes.get('taskList').children.filter(el => el.dataset.taskId).map(el => el.dataset.taskId), state: () => plain(run('state')), stored: () => JSON.parse(stored), toast: () => toast,
@@ -249,6 +249,30 @@ for (const language of ['ja', 'en']) test(`Important filter labels, empty result
   const empty = boot(saved([]), language, { lists: true }); toggleImportant(empty); assert.match(empty.el('taskList').children[0].innerHTML, new RegExp(empty.run("t('noTasksTitle')")));
 });
 
+test('task and history counts use singular English only at one, including after Undo', () => {
+  const app = boot(saved([task({ id: 'a' }), task({ id: 'b', row: 1 })]), 'en', { lists: true });
+  const counts = () => [app.el('taskCountLabel').textContent, app.el('historyCountLabel').textContent];
+  assert.deepEqual(counts(), ['2 tasks', '0 tasks']);
+  app.run("completeTask('a')");
+  assert.deepEqual(counts(), ['1 task', '1 task']);
+  app.run("completeTask('b')");
+  assert.deepEqual(counts(), ['0 tasks', '2 tasks']);
+  app.undo();
+  assert.deepEqual(counts(), ['1 task', '1 task']);
+  app.el('languageButton').dispatch('click');
+  assert.deepEqual(counts(), ['1 件', '1 件']);
+});
+
+test('an XS task shows 1 cell in both its card and details without changing plural sizes', () => {
+  const app = boot(saved([task({ id: 'xs', w: 1 }), task({ id: 's', row: 1 })]), 'en', { lists: true });
+  for (const [i, id, label] of [[0, 'xs', /1 × 1 · 1 cell\b/], [1, 's', /2 × 1 · 2 cells\b/]]) {
+    assert.match(app.el('taskList').children[i].innerHTML, label);
+    app.run("openTaskDetail('" + id + "')");
+    assert.match(app.el('taskDetailSummary').innerHTML, label);
+    app.run('closeTaskDetail()');
+  }
+});
+
 test('Reset all synchronizes the status highlight with the all-task list', async () => {
   const app = boot(filterFixture(), 'en', { lists: true }); chooseStatus(app, 'placed');
   await app.run('resetAll()');
@@ -370,8 +394,13 @@ for (const language of ['ja','en']) {
       assert.equal(app.document.querySelectorAll('[data-i18n]').find(el=>el.dataset.i18n==='localBadge').textContent,current==='ja'?'完全ローカル処理':'Fully local processing');
       const help=current==='ja'?'使い方と注意事項':'How to use & notes';
       assert.equal(app.el('helpButton').getAttribute('aria-label'),help);assert.equal(app.el('helpButton').title,help);assert.equal(app.el('helpTitleText').textContent,help);
-      app.el('helpButton').dispatch('click');assert.equal(app.el('helpDialog').open,true);app.el('closeHelpButton').dispatch('click');assert.equal(app.el('helpDialog').open,false);
-      assert.equal(app.el('versionBadge').textContent,'v'+config.version);assert.equal(app.el('buildVersion').textContent,config.version);
+      app.el('helpButton').dispatch('click');assert.equal(app.el('helpDialog').open,true);
+      const infoLabel=app.document.querySelectorAll('[data-i18n]').find(el=>el.dataset.i18n==='buildInfo');
+      assert.equal(infoLabel.textContent,current==='ja'?'アプリ情報':'About this app');
+      app.el('helpDialog').dispatch('click', { target: infoLabel, detail: 0, clientX: 0, clientY: 0 });
+      assert.equal(app.el('helpDialog').open,true,'keyboard clicks inside Help are not backdrop clicks');
+      app.el('closeHelpButton').dispatch('click');assert.equal(app.el('helpDialog').open,false);
+      assert.equal(app.el('footerVersion').textContent,'v'+config.version);assert.equal(app.el('buildVersion').textContent,config.version);
       button.dispatch('click');
     }
   });

@@ -2,8 +2,11 @@
 
 ## Unreleased
 
-- Move build information to the end of Help while preserving existing smartphone visibility.
-- Standardize the English local-processing footer label to “Fully local processing”.
+- Remove the header version and subtitle. Replace the extra headline and introductory copy with one sentence in Japanese and English.
+- Show the version, MIT license and GitHub link in the desktop footer. Keep the footer and local-processing badge hidden on phones.
+- End Help with **About this app** on all screen sizes, including the version, full MIT license and UTC build time.
+- Move the Cards/Rows toggle next to search and keep filters and task actions from overflowing their panel.
+- Keep long task names inside dialogs and use the singular “1 task” and “1 cell” in English.
 
 ## 1.0.5 - 2026-10-11
 

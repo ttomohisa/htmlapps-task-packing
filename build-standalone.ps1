@@ -279,10 +279,14 @@ foreach ($dependency in $dependencies) {
   }
 }
 
+$licenseText = [System.IO.File]::ReadAllText((Join-Path $Root "LICENSE")).Trim()
+if (-not $licenseText) { throw "LICENSE must contain the app license." }
+
 $manifest = [ordered]@{
   schemaVersion = 2
   builder = "single-html-app-template/1.0"
   generatedAtUtc = [DateTime]::UtcNow.ToString("o")
+  licenseText = $licenseText
   app = [ordered]@{
     name = [string]$appConfig.name
     slug = [string]$appConfig.slug

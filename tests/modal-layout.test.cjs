@@ -4,9 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.resolve(__dirname, process.env.TASK_PACKING_HTML || '../src/index.template.html'), 'utf8');
-const config = JSON.parse(fs.readFileSync(path.join(root, 'app.config.json'), 'utf8'));
 const css = html.match(/<style>([\s\S]*?)<\/style>/)[1].replace(/\/\*[\s\S]*?\*\//g, '');
 
 test('native modal state locks both document scroll containers', () => {
@@ -24,9 +22,10 @@ test('dialogs preserve their bounded scrolling card and sticky header', () => {
   for (const id of ['helpDialog', 'taskDialog', 'taskDetailDialog', 'appConfirmDialog']) assert.match(html, new RegExp(`<dialog id="${id}" aria-labelledby=`));
 });
 
-test('initial version labels match release configuration', () => {
-  assert.equal(html.match(/id="versionBadge">([^<]+)/)[1], `v${config.version}`);
-  assert.equal(html.match(/id="buildVersion">([^<]+)/)[1], config.version);
+test('header keeps a separate Help button and no release metadata', () => {
+  const header = html.match(/<header\b[^>]*>([\s\S]*?)<\/header>/)[1];
+  assert.match(header, /<button\b[^>]*id="helpButton"/);
+  assert.doesNotMatch(header, /versionBadge|version-badge|brandMeta|buildVersion|footerVersion|about-icon|v\d+\.\d+\.\d+/);
 });
 
 test('Help omits implementation commentary and retains user instructions', () => {
