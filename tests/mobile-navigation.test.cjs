@@ -25,7 +25,8 @@ test('mobile hides the app footer and exposes a Board Add button', () => {
   assert.match(board, /id="boardAddTaskButton"[^>]*type="button"/);
   assert.match(html, /\.mobile-board-add\s*\{\s*display:none;/);
   assert.match(mobileCss, /\.mobile-board-add\s*\{\s*display:inline-flex;/);
-  assert.match(board, /data-i18n="addTask"/);
+  assert.equal(board.match(/id="boardAddTaskButton"/g)?.length, 1);
+  assert.match(board, /id="boardAddTaskButton"[^>]*aria-haspopup="dialog"[^]*?data-i18n="newTask"/);
 });
 
 test('short mobile pages use the current viewport height, including collapsed browser chrome', () => {
@@ -43,7 +44,7 @@ function boot({ mobile = true, reducedMotion = false, scrollY = 460, headerHeigh
   const $ = selector => selector === '.app-header' ? { getBoundingClientRect: () => ({ height: headerHeight }) } : pages.find(page => `#${page.id}` === selector);
   const $$ = selector => selector === '.app-mobile-page' ? pages : buttons;
   const context = vm.createContext({ window, $, $$, renderBulkControls() {} });
-  const source = html.split('\n').find(line => line.startsWith('      function showMobilePage('));
+  const source = html.split('\n').filter(line => /^      function (selectMobilePage|showMobilePage)\(/.test(line)).join('\n');
   assert.ok(source);
   vm.runInContext(source, context);
   return { pages, calls, show: id => vm.runInContext(`showMobilePage(${JSON.stringify(id)})`, context) };

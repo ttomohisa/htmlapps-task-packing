@@ -62,11 +62,11 @@ The core app does not require a local web server. The optional **Mini board** de
 
 Use **EN / JA** to switch languages without losing your search or saved data. Open **? → How to use & notes** for privacy and backup guidance. Expand **About this app** at the end for the version, MIT license and UTC build time. Close Help with **×**, Escape, or a click outside the dialog.
 
-On desktop, the footer shows the version, MIT license and GitHub link. On phones, the footer and **Fully local processing** badge are hidden. Use the bottom tabs to switch panels.
+On desktop, the footer shows the version, MIT license and GitHub link. On screens up to 600px wide, the footer and **Fully local processing** badge are hidden. Use the bottom tabs to switch panels.
 
-1. Add a task from the task list, or from the Board heading on mobile. The same Add form opens; saving from Board keeps that tab selected and places the new task in the first suitable free area. If it does not fit, the draft stays open: reduce its size, or cancel and rearrange or enlarge the board. Adding from the task list still creates an unplaced task. Switch between **Cards** and **Rows** next to the search field.
+1. Choose **Add** in the task list or, on a phone, **Add task** at the top right of the Board. Enter a title.
 2. Choose its size. Use XS–XL for quick sizing, or choose **Other** to reveal custom width/height fields.
-3. Optionally mark the task as **Important** and add a note.
+3. Optionally mark the task as **Important** and add a note. From the Board, tap **Place on board** to use the first space that fits. If the task doesn't fit, the form stays open so you can try a smaller size. From the task list, tap **Save** to keep the task unplaced.
 4. On desktop, drag an unplaced task onto the board. The **Place** action can also auto-place a single task into the first suitable free area.
 5. On mobile, use **Place multiple** to select several unplaced tasks. The app simulates the whole selection first and commits only when every selected task can be placed.
 6. Moving a board task is drag-only. Tap or click a task block to open its details. In the task list, use the explicit **Details** action instead of clicking the whole card. On desktop, drag a placed task back to the task list to unplace it.
@@ -79,7 +79,7 @@ On desktop, the footer shows the version, MIT license and GitHub link. On phones
 
 ### Task list views
 
-Task Packing provides two views for the same active task list:
+Use the buttons next to search to switch between two views:
 
 - **Cards** show the mini size grid, note preview, status badges, and labeled actions. Use this when you want more context while planning.
 - **Rows** keep each task to one compact line and use icon actions for higher information density. Use this when you have many tasks to scan or reorder quickly.

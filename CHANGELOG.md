@@ -6,6 +6,7 @@
 - Show the version, MIT license and GitHub link in the desktop footer. Keep the footer and local-processing badge hidden on phones.
 - End Help with **About this app** on all screen sizes, including the version, full MIT license and UTC build time.
 - Move the Cards/Rows toggle next to search and keep filters and task actions from overflowing their panel.
+- Make **Add task** easier to reach on the mobile Board, including in landscape. Keep the Board selected through rotation, label the submit action **Place on board**, and show placement errors above the buttons without losing the draft.
 - Keep long task names inside dialogs and use the singular “1 task” and “1 cell” in English.
 
 ## 1.0.5 - 2026-10-11

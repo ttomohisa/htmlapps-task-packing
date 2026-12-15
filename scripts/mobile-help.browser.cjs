@@ -11,6 +11,56 @@ const normalize = text => text.trim().replace(/\r\n/g, '\n');
 const license = normalize(fs.readFileSync(path.resolve(__dirname, '../LICENSE'), 'utf8'));
 const fits = element => element.scrollWidth <= element.clientWidth + 1;
 
+async function checkBoardAdd(page, language, label) {
+  const board = page.locator('#boardPage');
+  const add = board.locator('#boardAddTaskButton');
+  const save = page.locator('#saveTaskButton');
+  const title = page.locator('#taskTitleInput');
+  const error = page.locator('#taskFormError');
+  await page.locator('[data-page="boardPage"]').tap();
+  assert.equal((await add.textContent()).trim(), language === 'ja' ? 'タスクを追加' : 'Add task', label);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  assert.ok(await add.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return r.height >= 44 && r.left >= 0 && r.right <= innerWidth && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  }), label + ': Board Add reachable while scrolling');
+  await add.tap();
+  assert.ok(await title.evaluate(el => document.activeElement === el), label + ': Board Add focuses the title');
+  assert.equal(await save.textContent(), language === 'ja' ? 'ボードに置く' : 'Place on board', label);
+  await title.fill('Board draft');
+  await page.locator('#taskImportantInput').focus();
+  await page.keyboard.press('Tab');
+  assert.ok(await page.locator('#taskNoteInput').evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return document.activeElement === el && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  }), label + ': focused note is not behind the submit row');
+  await page.locator('#sizePresets [data-custom]').tap();
+  await page.locator('#taskWidthInput').fill('8');
+  await page.locator('#taskHeightInput').fill('8');
+  await page.setViewportSize({ width: 320, height: 252 });
+  await title.press('Enter');
+  assert.equal(await title.inputValue(), 'Board draft', label);
+  assert.ok(await error.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return r.height > 0 && r.top >= document.querySelector('#taskForm .dialog-head').getBoundingClientRect().bottom
+      && r.bottom <= document.querySelector('#taskForm .dialog-actions').getBoundingClientRect().top;
+  }), label + ': no-fit message visible between sticky controls');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator('#sizePresets [data-w="2"][data-h="1"]').tap();
+  assert.equal(await error.isVisible(), false, label + ': stale error cleared');
+  await save.tap();
+  assert.ok(await board.locator('.board-task').filter({ hasText: 'Board draft' }).isVisible(), label + ': placed on Board');
+  await page.locator('[data-page="tasksPage"]').tap();
+  await page.setViewportSize({ width: 844, height: 390 });
+  assert.ok(await add.isVisible(), label + ': Board Add available on landscape touch screens');
+  await add.press('Enter');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.keyboard.press('Escape');
+  assert.ok(await board.isVisible(), label + ': selected Board survives rotation');
+  assert.ok(await add.evaluate(el => document.activeElement === el), label + ': keyboard focus restored');
+  assert.ok(await page.locator('html').evaluate(fits), label + ': Board fits the viewport');
+}
+
 async function main() {
   const results = path.resolve(__dirname, '..', 'test-results', 'mobile-help');
   fs.mkdirSync(results, { recursive: true });
@@ -19,7 +69,7 @@ async function main() {
     for (const file of ['dist/index.html', 'dist/index.self-extract.html', 'task-packing.html']) {
       for (const language of ['ja', 'en']) {
         for (const [width, height] of [[1360, 900], [601, 568], [600, 568], [390, 844], [360, 640], [320, 568], [393, 252]]) {
-          const context = await browser.newContext({ viewport: { width, height }, locale: language, reducedMotion: 'reduce', offline: true });
+          const context = await browser.newContext({ viewport: { width, height }, locale: language, hasTouch: width === 320, reducedMotion: 'reduce', offline: true });
           const page = await context.newPage();
           const errors = [], requests = [];
           page.on('pageerror', error => errors.push(error.message));
@@ -156,6 +206,8 @@ async function main() {
               await page.locator('#appConfirmCancel').click();
               assert.ok(await task.isVisible(), label + ': cancel keeps task');
             }
+            if (width === 320) await checkBoardAdd(page, language, label);
+            if (width > 600) assert.equal(await page.locator('#boardAddTaskButton').isVisible(), false, label + ': no desktop Board Add');
             assert.deepEqual(errors, [], label + ': console errors');
             assert.deepEqual(requests, [], label + ': external runtime requests');
             console.log('PASS ' + label);
