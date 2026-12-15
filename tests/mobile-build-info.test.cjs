@@ -1,18 +1,23 @@
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const html=fs.readFileSync(path.join(__dirname,'../src/index.template.html'),'utf8');
-test('build metadata is unique and the final Help content',()=>{
- const main=html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)[1];
- const help=html.match(/<dialog id="helpDialog"[^>]*>([\s\S]*?)<\/dialog>/)[1];
- assert.doesNotMatch(main,/id="buildVersion"/);
- const body=help.match(/<div class="dialog-body">([\s\S]*?)<\/div>/)[1];
- assert.match(body, /id="buildVersion"/);
- assert.ok(help.includes("<p style=\"margin-top:12px\"><span data-i18n=\"buildInfo\">Version</span> <strong id=\"buildVersion\">1.0.5</strong> · <span id=\"builtAt\">—</span></p>"));
- const tail=help.slice(help.indexOf("<p style=\"margin-top:12px\"><span data-i18n=\"buildInfo\">Version</span> <strong id=\"buildVersion\">1.0.5</strong> · <span id=\"builtAt\">—</span></p>")+"<p style=\"margin-top:12px\"><span data-i18n=\"buildInfo\">Version</span> <strong id=\"buildVersion\">1.0.5</strong> · <span id=\"builtAt\">—</span></p>".length);
- assert.match(tail,/^\s*(?:<!--[^]*?-->\s*)?<\/div>\s*<\/div>\s*$/);
- for(const id of ["buildVersion", "builtAt"])assert.equal((html.match(new RegExp(`id="${id}"`,'g'))||[]).length,1);
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { resolve } = require('node:path');
+const html = readFileSync(resolve(__dirname, process.env.TASK_PACKING_HTML || '../src/index.template.html'), 'utf8');
+
+test('version, license and UTC build fields belong to the final Help disclosure', () => {
+  const help = html.match(/<dialog id="helpDialog"[^>]*>([\s\S]*?)<\/dialog>/)[1];
+  const about = help.match(/<details class="help-build-info">([\s\S]*)<\/details>\s*(?:<!--[^]*?-->\s*)?<\/div>\s*<\/div>\s*$/);
+  assert.ok(about, 'App info must be the last Help section and collapsed by default');
+  assert.match(about[1], /<summary>[\s\S]*?class="about-icon"[\s\S]*?data-i18n="buildInfo"[\s\S]*?<\/summary>/);
+  for (const id of ['buildVersion', 'appLicense', 'builtAt', 'appLicenseText']) {
+    assert.ok(about[1].includes('id="' + id + '"'), id);
+    assert.equal(html.split('id="' + id + '"').length - 1, 1, id);
+  }
 });
 
-test('English footer uses the shared footer phrase',()=>{
- assert.match(html,/footer:'Packing lists stay in the browser'/);
- assert.doesNotMatch(html,/footer:'Fully local processing'/);
+test('desktop footer includes release metadata and a separate GitHub link', () => {
+  const footer = html.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)[1];
+  assert.match(footer, /id="footerVersion"/);
+  assert.match(footer, /id="footerLicense"/);
+  assert.match(footer, /<a\b[^>]*id="footerRepo"/);
 });

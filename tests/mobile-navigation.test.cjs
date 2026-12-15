@@ -7,10 +7,10 @@ const vm = require('node:vm');
 const html = readFileSync(resolve(__dirname, process.env.TASK_PACKING_HTML || '../src/index.template.html'), 'utf8');
 const mobileCss = html.slice(html.indexOf('@media (max-width:600px) {'), html.indexOf('@media (prefers-reduced-motion'));
 
-test('Japanese headline is concise in initial markup and translation', () => {
-  assert.match(html, /data-i18n="introTitle">やることをキャパの中に収める<\/h2>/);
-  assert.match(html, /introTitle:'やることをキャパの中に収める'/);
-  assert.doesNotMatch(html, /やることを、キャパの中に収める。/);
+test('intro keeps a localized lead without a second headline', () => {
+  const intro = html.slice(html.indexOf('class="page-intro"'), html.indexOf('class="desktop-layout"'));
+  assert.match(intro, /<p\b[^>]*data-i18n="lead"/);
+  assert.doesNotMatch(intro, /<h[1-6]\b|introTitle/);
 });
 
 test('Help removes language and dismissal boilerplate in both languages', () => {
@@ -25,7 +25,8 @@ test('mobile hides the app footer and exposes a Board Add button', () => {
   assert.match(board, /id="boardAddTaskButton"[^>]*type="button"/);
   assert.match(html, /\.mobile-board-add\s*\{\s*display:none;/);
   assert.match(mobileCss, /\.mobile-board-add\s*\{\s*display:inline-flex;/);
-  assert.match(board, /data-i18n="addTask"/);
+  assert.equal(board.match(/id="boardAddTaskButton"/g)?.length, 1);
+  assert.match(board, /id="boardAddTaskButton"[^>]*aria-haspopup="dialog"[^]*?data-i18n="newTask"/);
 });
 
 test('short mobile pages use the current viewport height, including collapsed browser chrome', () => {
@@ -43,7 +44,7 @@ function boot({ mobile = true, reducedMotion = false, scrollY = 460, headerHeigh
   const $ = selector => selector === '.app-header' ? { getBoundingClientRect: () => ({ height: headerHeight }) } : pages.find(page => `#${page.id}` === selector);
   const $$ = selector => selector === '.app-mobile-page' ? pages : buttons;
   const context = vm.createContext({ window, $, $$, renderBulkControls() {} });
-  const source = html.split('\n').find(line => line.startsWith('      function showMobilePage('));
+  const source = html.split('\n').filter(line => /^      function (selectMobilePage|showMobilePage)\(/.test(line)).join('\n');
   assert.ok(source);
   vm.runInContext(source, context);
   return { pages, calls, show: id => vm.runInContext(`showMobilePage(${JSON.stringify(id)})`, context) };
@@ -73,23 +74,26 @@ test('locale changes keep declared title sizing and allow normal zoom', () => {
   const css = html.match(/<style>([\s\S]*?)<\/style>/)[1];
   assert.match(css, /html\s*\{[^}]*-webkit-text-size-adjust:100%;[^}]*text-size-adjust:100%;/);
   assert.match(html, /<h1 class="brand-name" lang="en">/);
-  assert.match(css, /\.brand-name\s*\{[^}]*font-size:17px;[^}]*line-height:1\.2;/);
+  assert.match(css, /\.brand-name\s*\{[^}]*font-size:17px;/);
   assert.match(mobileCss, /\.brand-name\s*\{\s*font-size:15px;/);
-  assert.match(mobileCss, /\.page-intro h2\s*\{\s*font-size:20px;/);
   const viewport = html.match(/<meta name="viewport"[^>]*>/)[0];
   assert.doesNotMatch(viewport, /user-scalable\s*=\s*(?:no|0)|maximum-scale|minimum-scale/);
   assert.doesNotMatch(css, /text-size-adjust:\s*none/);
   assert.doesNotMatch(css, /(?:\[lang[^\]]*\]|:lang\([^)]*\))[^{}]*\{[^}]*font-size/);
 });
 
-test('Help restores the detailed pre-shortening structure with current Board-add semantics', () => {
+test('Help explains direct Board placement, limits and backup risks in both languages', () => {
   const help=html.match(/<!-- APP:HELP:BEGIN -->([\s\S]*?)<!-- APP:HELP:END -->/)[1];
   const context=vm.createContext({});vm.runInContext(html.slice(html.indexOf('const translations='),html.indexOf('const $='))+'\nglobalThis.copy=translations;',context);
-  for(const key of ['helpStep1','helpStep2','helpStep3','helpStep4','helpTaskFilters','helpDuplicate','helpTaskLimit','helpPrivacyBody','helpNoteStorage','helpNoteResize','helpNoteDrag','helpBackupValidation','helpMiniBoard','helpOffline'])assert.ok(help.includes(`data-i18n="${key}"`),key);
+  for(const key of ['helpStep1','helpStep2','helpStep3','helpStep4','helpReorder','helpTaskFilters','helpDuplicate','helpTaskLimit','helpPrivacyBody','helpNoteStorage','helpUrlBackup','helpNoteResize','helpNoteDrag','helpBackupValidation','helpMiniBoard','helpOffline'])assert.ok(help.includes(`data-i18n="${key}"`),key);
   assert.doesNotMatch(help,/help-steps|helpStep1Title|helpMobileAdd|helpLanguage|helpDialogScroll/);
   for(const language of ['ja','en']){
     const copy=context.copy[language];assert.match(copy.helpStep1,language==='ja'?/ボード.*直接配置/:/Board.*directly/);
     assert.match(copy.helpStep3,/4×4/);assert.match(copy.helpStep4,language==='ja'?/重なる/:/overlap/);
+    assert.match(copy.helpReorder,language==='ja'?/右.*ドラッグ/:/drag.*handle/i);
+    assert.match(copy.helpStep4,language==='ja'?/実線.*破線/:/solid.*dashed/i);
+    assert.ok(copy.helpNoteStorage.includes(copy.export),'Help names the JSON save button');
     assert.match(copy.helpNoteStorage,/JSON/);assert.match(copy.helpTaskLimit,/500/);
+    assert.match(copy.helpUrlBackup,language==='ja'?/暗号化され/ : /not encrypted/i);
   }
 });

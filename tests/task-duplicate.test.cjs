@@ -41,18 +41,21 @@ function boot(input = saved(), language = 'en', { lists = false, mobile = false 
   const document = { activeElement: null, body: new Element(), documentElement: {}, createElement: () => new Element(), querySelectorAll: selector => $$(selector) };
   const $ = selector => { const el = selector === '#sizePresets .size-preset[data-custom]' ? all.find(el => el.dataset.custom) : nodes.get(selector.slice(1)); assert.ok(el, `Missing DOM node ${selector}`); return el; };
   const $$ = selector => all.filter(el => { if (selector.includes('.size-preset')) return selector.includes('[data-w]') ? el.dataset.w : selector.includes('[data-custom]') ? el.dataset.custom : el.dataset.w || el.dataset.custom; if (selector.startsWith('.filter-chip')) return el.classList.contains('filter-chip') && (!selector.includes('[data-filter]') || el.dataset.filter); if (selector === '.task-view-button') return el.classList.contains('task-view-button'); const attr = selector.match(/^\[data-([\w-]+)\]$/); return attr ? el.dataset[attr[1].replace(/-([a-z])/g, (_, char) => char.toUpperCase())] !== undefined : false; });
-  const context = vm.createContext({ $, $$, document, Date: class extends Date { static now() { return ++now; } }, crypto: { randomUUID: () => `copy-${++nextId}` }, requestAnimationFrame: fn => fn(), window: { matchMedia: () => ({ matches: mobile }) }, localStorage: { getItem: key => key === 'task-packing:state-v1' ? stored : preferences.get(key) ?? null, setItem: (key, value) => { if (key === 'task-packing:state-v1') stored = value; else preferences.set(key,value); } }, AppConfirm: { ask: async () => true }, showToast: (message, options = {}) => { toast = { message, ...options }; }, APP_CONFIG: config, BUILD_MANIFEST: {}, renderAll() {}, renderTaskList() {}, renderMiniBoard() {}, renderMiniBoardButton() {}, renderHistory() {}, renderBoard() {}, renderSettings() {}, renderPanelCollapse() {}, renderBulkControls() {}, endDrag() {}, detectLanguage: () => language, resetDragState() {}, setBulkMode() {}, AppToast: { dismiss() { toast=null; } }, location: { hash: '' }, clearBackupHash() {}, supportsCompressedUrlBackup: () => true, decodeBackupPayload: async () => ({}), console });
-  const functions = ['t','readStorage','writeStorage','sampleBlueprintIndex','migrateLegacySamples','normalizeState','clampInt','saveState','snapshot','restoreSnapshot','uid','isPlaced','getTask','area','occupancy','findFirstFit','canPlace','sanitizePlacements','getDetailTask','openTaskDetail','closeTaskDetail','renderTaskDetail','escapeHtml','isPresetSize','setCustomSizeVisible','openTaskDialog','closeTaskDialog','updateSizePresetState','submitTask','completeTask','restoreCompletedTask','hasSampleData','clearSampleData','backupData','importBackup','duplicateTask','undoMiniCompletion','validateBackup','applyBackupState','restoreBackupFromUrl','resetAll','reorderTask','moveTaskToEnd'];
-  if (lists) functions.push('renderBoard','largestFreeRectangle','renderTaskList','renderTaskFilters','renderAll','renderBulkControls','setBulkMode','toggleBulkTask','setTaskViewMode','applyLanguage');
+  const context = vm.createContext({ $, $$, document, Date: class extends Date { static now() { return ++now; } }, crypto: { randomUUID: () => `copy-${++nextId}` }, requestAnimationFrame: fn => fn(), window: { matchMedia: () => ({ matches: mobile }) }, localStorage: { getItem: key => key === 'task-packing:state-v1' ? stored : preferences.get(key) ?? null, setItem: (key, value) => { if (key === 'task-packing:state-v1') stored = value; else preferences.set(key,value); } }, AppConfirm: { ask: async () => true }, showToast: (message, options = {}) => { toast = { message, ...options }; }, APP_CONFIG: config, BUILD_MANIFEST: {}, renderAll() {}, renderTaskList() {}, renderMiniBoard() {}, renderMiniBoardButton() {}, renderHistory() {}, renderBoard() {}, renderSettings() {}, renderPanelCollapse() {}, renderBulkControls() {}, endDrag() {}, detectLanguage: () => language, resetDragState() {}, setBulkMode() {}, AppToast: { dismiss() { toast=null; }, pauseUndo() { return () => {}; } }, location: { hash: '' }, clearBackupHash() {}, supportsCompressedUrlBackup: () => true, decodeBackupPayload: async () => ({}), console });
+  const functions = ['t','readStorage','writeStorage','sampleBlueprintIndex','migrateLegacySamples','normalizeState','clampInt','saveState','snapshot','restoreSnapshot','uid','isPlaced','getTask','area','occupancy','findFirstFit','canPlace','sanitizePlacements','getDetailTask','openTaskDetail','closeTaskDetail','renderTaskDetail','escapeHtml','isPresetSize','setCustomSizeVisible','selectMobilePage','setTaskFormError','openTaskDialog','closeTaskDialog','updateSizePresetState','submitTask','completeTask','restoreCompletedTask','hasSampleData','clearSampleData','backupData','importBackup','duplicateTask','undoMiniCompletion','validateBackup','applyBackupState','restoreBackupFromUrl','resetAll','reorderTask','moveTaskToEnd'];
+  functions.push('planPlacements','autoPlaceTask','compactBoard','planCompact','showCompactNotice');
+  Object.assign(context, { clearTimeout, setTimeout: (...args) => setTimeout(...args).unref() });
+  functions.push('reviewBackup','isBackupCurrent');
+  if (lists) functions.push('renderBoard','largestFreeRectangle','renderTaskList','renderHistory','renderTaskFilters','renderAll','renderBulkControls','setBulkMode','toggleBulkTask','setTaskViewMode','applyLanguage');
   const lines = html.split('\n');
-  const source = functions.map(name => { const start = lines.findIndex(line => new RegExp(`^      (?:async )?function ${name}\\(`).test(line)); if (start < 0) return ''; let end = start + 1; if (name === 'renderTaskList' || name === 'renderBoard') while (end < lines.length && !/^      (?:async )?function /.test(lines[end])) end++; return lines.slice(start, end).join('\n'); }).join('\n');
+  const source = functions.map(name => { const start = lines.findIndex(line => new RegExp(`^      (?:async )?function ${name}\\(`).test(line)); if (start < 0) return ''; let end = start + 1; if (['renderTaskList','renderBoard','setTaskFormError','openTaskDialog','compactBoard','planCompact','showCompactNotice','reviewBackup','isBackupCurrent','importBackup','restoreBackupFromUrl','saveState'].includes(name)) while (end < lines.length && !/^      (?:async )?function /.test(lines[end])) end++; return lines.slice(start, end).join('\n'); }).join('\n');
   const translations = html.slice(html.indexOf('const translations='), html.indexOf('const $='));
-  vm.runInContext(`${translations}\nlet language=${JSON.stringify(language)},state=${JSON.stringify(input)},editingTaskId=null,detailTaskId=null,detailSource='task',detailOpenedAt=0,lastMiniCompletedId=null,lastMiniCompletedTask=null,bulkSelectedIds=new Set(),backupRestoreGeneration=0;const storageKey='task-packing:state-v1',languageKey='task-packing:language',taskViewKey='task-packing:task-list-view';\n${lines.find(line => line.startsWith('      const initialState='))}\n${source}\n${lines.filter(line => /^      let (?:filter|importantOnly|taskViewMode|bulkMode|lastMiniCompletedIndex)=/.test(line)).join('\n')}\nstate=normalizeState(state);`, context);
+  vm.runInContext(`${translations}\nlet language=${JSON.stringify(language)},state=${JSON.stringify(input)},editingTaskId=null,detailTaskId=null,detailSource='task',detailOpenedAt=0,lastMiniCompletedId=null,lastMiniCompletedTask=null,bulkSelectedIds=new Set(),backupRestoreGeneration=0;const storageKey='task-packing:state-v1',languageKey='task-packing:language',taskViewKey='task-packing:task-list-view';\n${lines.find(line => line.startsWith('      const initialState='))}\n${source}\n${lines.filter(line => /^      let (?:filter|importantOnly|taskViewMode|bulkMode|lastMiniCompletedIndex)=/.test(line)).join('\n')}\nlet savedStateRaw=readStorage(storageKey);\nstate=normalizeState(state);`, context);
   for (const line of lines.filter(line => line.trimStart().startsWith("$('#addTaskButton').addEventListener") || line.trimStart().startsWith("$('#taskForm').addEventListener") || line.trimStart().startsWith("$('#taskDetailClose').addEventListener") || line.trimStart().startsWith("$('#taskDetailDuplicate').addEventListener") || line.trimStart().startsWith("$('#taskDialog').addEventListener"))) vm.runInContext(line, context);
   const run = code => vm.runInContext(code, context);
   if (lists) {
     for (const line of lines.filter(line => line.trimStart().startsWith("$('#taskSearch').addEventListener") || line.trimStart().startsWith("$('#importantFilterButton').addEventListener"))) run(line);
-    for (const line of lines.filter(line => /^      \$\('#(?:languageButton|helpButton|helpDialog|versionBadge)'\)/.test(line))) run(line);
+    for (const line of lines.filter(line => /^      \$\('#(?:languageButton|helpButton|closeHelpButton|helpDialog|footerVersion|buildVersion)'\)/.test(line))) run(line);
     run('renderAll()');
   }
   return { el: id => nodes.get(id), document, run, preferences, chips: () => all.filter(el => el.dataset.filter), visible: () => nodes.get('taskList').children.filter(el => el.dataset.taskId).map(el => el.dataset.taskId), state: () => plain(run('state')), stored: () => JSON.parse(stored), toast: () => toast,
@@ -60,6 +63,65 @@ function boot(input = saved(), language = 'en', { lists = false, mobile = false 
     submit() { nodes.get('taskForm').dispatch('submit'); }, undo() { assert.equal(typeof toast?.onAction, 'function'); toast.onAction(); },
   };
 }
+
+function compactFixture(language='en') {
+  const tasks = [[2,2],[1,3],[2,2],[2,1]].map(([w,h],i) =>
+    task({id:'abcd'[i],createdAt:1000+i,w,h,row:null,col:null}));
+  return boot({...saved(tasks),board:{rows:4,cols:4}},language);
+}
+const positions = app => app.state().tasks.map(({row,col})=>[row,col]);
+
+test('Compact keeps the tall task placed when area-first packing blocks it; Undo restores the whole layout', () => {
+  const app=compactFixture();
+  app.run("autoPlaceTask('a');autoPlaceTask('b');autoPlaceTask('c')");
+  const before=app.state();
+  assert.deepEqual(positions(app),[[0,0],[0,2],[2,0],[null,null]]);
+  app.run('compactBoard()');
+  assert.deepEqual(positions(app),[[0,1],[0,0],[2,1],[null,null]]);
+  assert.deepEqual(boot(app.stored()).state(),app.state());
+  app.undo();
+  assert.deepEqual(app.state(),before);
+  assert.deepEqual(app.stored(),before);
+});
+
+for (const language of ['ja','en']) test(language+': Compact with no complete plan keeps the layout and preceding Undo', () => {
+  const app=compactFixture(language);
+  app.run("autoPlaceTask('a');autoPlaceTask('b');autoPlaceTask('c')");
+  const previous=app.state();
+  app.run("autoPlaceTask('d')");
+  assert.deepEqual(positions(app),[[0,0],[0,2],[2,0],[3,2]]);
+  const before=app.state(),generation=app.run('backupRestoreGeneration');
+  app.run('compactBoard()');
+  assert.deepEqual(app.state(),before);
+  assert.deepEqual(app.stored(),before);
+  assert.equal(app.run('backupRestoreGeneration'),generation);
+  assert.match(app.el('boardUsage').textContent,language==='ja'?/そのまま|変更していません/:/unchanged|kept/i);
+  app.undo();
+  assert.deepEqual(app.state(),previous);
+});
+
+test('Compact applies a complete area-first plan once, leaving unplaced tasks and Undo intact on repeat', () => {
+  const app=compactFixture();
+  app.run("autoPlaceTask('b');autoPlaceTask('a')");
+  const before=app.state();
+  app.run('compactBoard()');
+  assert.deepEqual(positions(app),[[0,0],[0,2],[null,null],[null,null]]);
+  assert.deepEqual(app.stored(),app.state());
+  const generation=app.run('backupRestoreGeneration');
+  app.run('compactBoard()');
+  assert.equal(app.run('backupRestoreGeneration'),generation);
+  app.undo();
+  assert.deepEqual(app.state(),before);
+});
+
+test('Compact does not offer a spurious Undo for an unchanged board', () => {
+  const app=boot(saved());
+  const before=app.state();
+  app.run('compactBoard()');
+  assert.deepEqual(app.state(),before);
+  assert.equal(app.toast()?.onAction,undefined);
+  assert.match(app.el('boardUsage').textContent,/unchanged|kept/i);
+});
 
 test('keyboard Duplicate keeps its new Add draft after bubbling through the old detail backdrop handler', () => {
   const app = boot();
@@ -173,7 +235,7 @@ for(const source of ['main','mini'])test(`${source} completion at full history p
 test('the 500th history entry is saved and survives reload',()=>{const history=Array.from({length:499},(_,i)=>task({id:`h${i}`,completedAt:5000}));const app=boot(saved([task()],history));app.run("completeTask('original')");assert.equal(app.state().history.length,500);assert.deepEqual(boot(app.stored()).state(),app.state());});
 
 for(const invalid of [{},null,{board:{rows:5,cols:5},tasks:[],history:{}},saved([null]),saved([task(),task()]),saved([task()],[task({completedAt:5000})]),saved(Array.from({length:501},(_,i)=>task({id:`a${i}`}))),saved([],[...Array.from({length:501},(_,i)=>task({id:`h${i}`,completedAt:5000}))]),{...saved(),board:{rows:100,cols:5}},saved([task({title:''})]),saved([task({w:NaN})])])test(`invalid backup is atomic: ${JSON.stringify(invalid)?.slice(0,50)}`,async()=>{
-  const app=boot();const before=app.state(),stored=app.stored();await importData(app,backup(invalid));assert.deepEqual(app.state(),before);assert.deepEqual(app.stored(),stored);assert.equal(app.toast().message,'This backup cannot be loaded');
+  const app=boot();const before=app.state(),stored=app.stored();app.run('globalThis.asked=false;AppConfirm.ask=async()=>{asked=true;return false}');await importData(app,backup(invalid));assert.equal(app.run('asked'),false);assert.deepEqual(app.state(),before);assert.deepEqual(app.stored(),stored);assert.equal(app.toast().message,'This backup cannot be loaded');
 });
 
 test('a late earlier import cannot overwrite the latest selection or its toast',async()=>{
@@ -182,6 +244,82 @@ test('a late earlier import cannot overwrite the latest selection or its toast',
 
 test('editing while a file import is pending keeps the newer edit',async()=>{
   const app=boot();app.run('globalThis.pendingText=new Promise(resolve=>globalThis.finish=resolve)');const pending=app.run('importBackup({text:()=>pendingText})');app.run("openTaskDialog('original')");app.el('taskTitleInput').value='Newer edit';app.submit();app.run(`finish(${JSON.stringify(JSON.stringify(backup(saved([]))))})`);await pending;assert.equal(app.state().tasks[0].title,'Newer edit');
+});
+
+// Leave a real import (or URL decode) in its decision phase, without a modal UI in Node.
+async function openReview(app, incoming, source='JSON') {
+  app.run('globalThis.review=null;AppConfirm.ask=options=>{review=options;return new Promise(resolve=>globalThis.decide=resolve)}');
+  const pending=source==='JSON' ? importData(app,backup(incoming)) : app.run(
+    "location.hash='#tp-backup=test';decodeBackupPayload=async()=>("+JSON.stringify(backup(incoming))+");restoreBackupFromUrl()");
+  await new Promise(resolve=>setImmediate(resolve));
+  const review=app.run('review');
+  assert.ok(review,source+' must wait for a decision');
+  return {review, async decide(accept) { app.run('decide('+accept+')');await pending; }};
+}
+
+for(const lang of ['ja','en']) for(const source of ['JSON','URL']) test(lang+' '+source+' reviews all tasks, history and width × height before replacing anything',async()=>{
+  const current={...saved([task(),task({id:'hidden',important:false,col:null,row:null})],[task({id:'done',completedAt:3000})]),board:{cols:8,rows:5}};
+  const incoming={...saved([task({id:'incoming'})],[]),board:{cols:4,rows:10}};
+  const app=boot(current,lang);app.run('importantOnly=true');
+  const before=app.state(),stored=app.stored();
+  const {review,decide}=await openReview(app,incoming,source);
+  assert.deepEqual(app.state(),before);assert.deepEqual(app.stored(),stored);
+  assert.match(review.title,new RegExp(source));
+  assert.match(review.message,lang==='ja'?/タスク[^\n]*2\s*→\s*1/:/tasks[^\n]*2\s*→\s*1/i);
+  assert.match(review.message,lang==='ja'?/完了履歴[^\n]*1\s*→\s*0/:/history[^\n]*1\s*→\s*0/i);
+  assert.match(review.message,/8×5\s*→\s*4×10/);
+  assert.match(review.message,lang==='ja'?/置き換え/:/replac/i);
+  assert.equal(review.confirmLabel,lang==='ja'?'復元する':'Restore');
+  await decide(true);assert.deepEqual(app.state(),incoming);assert.deepEqual(app.stored(),incoming);
+});
+
+for(const action of ['toast','mini']) test('canceling JSON restore keeps '+action+' Undo usable',async()=>{
+  const app=boot();const original=app.state();
+  app.run("completeTask('original',{source:'mini'})");
+  const before=app.state(),stored=app.stored(),toast=app.toast();
+  const {decide}=await openReview(app,saved([]));
+  await decide(false);
+  assert.deepEqual(app.state(),before);assert.deepEqual(app.stored(),stored);assert.equal(app.toast(),toast);
+  if(action==='mini')assert.equal(app.run('undoMiniCompletion()'),true);else app.undo();
+  assert.deepEqual(app.state(),original);
+});
+
+test('a long review does not use up the main Undo timer or make it permanent after Cancel',async()=>{
+  const app=boot(),initial=app.state();
+  const toast=html.slice(html.indexOf('const AppToast='),html.indexOf('const AppConfirm='));
+  app.run('let serial=0, timers=new Map();function setTimeout(fn){timers.set(++serial,fn);return serial}function clearTimeout(id){timers.delete(id)}'+toast);
+  app.run("completeTask('original')");
+  const {decide}=await openReview(app,saved([]));
+  app.run('[...timers.values()].forEach(fn=>fn())');
+  await decide(false);
+  assert.ok(app.el('appToast').classList.contains('show'));
+  assert.equal(app.run('timers.size'),1);
+  app.el('appToastAction').dispatch('click');
+  assert.deepEqual(app.state(),initial);
+});
+
+test('a Mini board completion during JSON review wins even after Restore is pressed',async()=>{
+  const app=boot(),{decide}=await openReview(app,saved([]));
+  app.run("completeTask('original',{source:'mini'})");
+  const after=app.state(),toast=app.toast();
+  await decide(true);
+  assert.deepEqual(app.state(),after);assert.deepEqual(app.stored(),after);assert.equal(app.toast(),toast);
+  assert.equal(app.run('undoMiniCompletion()'),true);
+});
+
+test('a newer selection invalidates the pending JSON review even when the newer file is invalid',async()=>{
+  const app=boot(),before=app.state(),{decide}=await openReview(app,saved([]));
+  await importData(app,{});const warning=app.toast();
+  await decide(true);
+  assert.deepEqual(app.state(),before);assert.deepEqual(app.stored(),before);assert.equal(app.toast(),warning);
+});
+
+for(const phase of ['before reading','during review']) test('JSON restore never overwrites another tab’s saved changes '+phase,async()=>{
+  const app=boot(),before=app.state(),other=saved([task({title:'Same counts, newer title'})]);
+  const writeElsewhere=()=>app.run('localStorage.setItem(storageKey,'+JSON.stringify(JSON.stringify(other))+')');
+  if(phase==='before reading'){writeElsewhere();await importData(app,backup(saved([])));}
+  else{const {decide}=await openReview(app,saved([]));writeElsewhere();await decide(true);}
+  assert.deepEqual(app.state(),before);assert.deepEqual(app.stored(),other);assert.match(app.toast().message,/reload/i);
 });
 
 test('successful JSON restore dismisses stale task drafts, details, and Mini Undo',async()=>{
@@ -202,7 +340,7 @@ for(const input of [saved([],[]),saved(blueprints().map(({sample,...item})=>item
 
 test('URL restore shares validation and refuses malformed data before confirmation',async()=>{const app=boot();const before=app.state();app.run("location.hash='#tp-backup=test';decodeBackupPayload=async()=>({app:'task-packing',schemaVersion:1,state:{}});AppConfirm.ask=async()=>{throw Error('Invalid backup must not ask for confirmation')}");await app.run('restoreBackupFromUrl()');assert.deepEqual(app.state(),before);assert.equal(app.toast().message,app.run("t('urlBackupInvalid')"));});
 
-test('pending URL confirmation cannot overwrite a newer JSON import',async()=>{const app=boot();app.run(`location.hash='#tp-backup=test';decodeBackupPayload=async()=>(${JSON.stringify(backup(saved([])))});AppConfirm.ask=()=>new Promise(resolve=>globalThis.confirmRestore=resolve)`);const pending=app.run('restoreBackupFromUrl()');await Promise.resolve();await importData(app,backup(saved([task({id:'newer'})])));app.run('confirmRestore(true)');await pending;assert.equal(app.state().tasks[0].id,'newer');});
+test('pending URL confirmation cannot overwrite a newer JSON import',async()=>{const app=boot();app.run(`location.hash='#tp-backup=test';decodeBackupPayload=async()=>(${JSON.stringify(backup(saved([])))});AppConfirm.ask=()=>{AppConfirm.ask=async()=>true;return new Promise(resolve=>globalThis.confirmRestore=resolve)}`);const pending=app.run('restoreBackupFromUrl()');await Promise.resolve();await importData(app,backup(saved([task({id:'newer'})])));app.run('confirmRestore(true)');await pending;assert.equal(app.state().tasks[0].id,'newer');});
 
 for(const fields of [{sample:'false'},{important:'false'},{createdAt:'Infinity'},{createdAt:Infinity},{createdAt:-1},{createdAt:8640000000000001},{row:'0'},{col:{}},{row:1.5},{completedAt:'yesterday'}])test(`malformed field types cannot replace data: ${JSON.stringify(fields)}`,async()=>{const app=boot();const before=app.state(),stored=app.stored();await importData(app,backup(saved([task(fields)])));assert.deepEqual(app.state(),before);assert.deepEqual(app.stored(),stored);assert.equal(app.toast().message,'This backup cannot be loaded');});
 
@@ -247,6 +385,32 @@ for (const language of ['ja', 'en']) test(`Important filter labels, empty result
   assert.equal(app.el('importantFilterButton').getAttribute('aria-pressed'), 'true');
   searchTasks(app, ''); assert.deepEqual(app.visible(), ['a','c','e']);
   const empty = boot(saved([]), language, { lists: true }); toggleImportant(empty); assert.match(empty.el('taskList').children[0].innerHTML, new RegExp(empty.run("t('noTasksTitle')")));
+});
+
+test('task and history counts use singular English only at one, including after Undo', () => {
+  const app = boot(saved([task({ id: 'a' }), task({ id: 'b', row: 1 })]), 'en', { lists: true });
+  const counts = () => [app.el('taskCountLabel').textContent, app.el('historyCountLabel').textContent];
+  assert.deepEqual(counts(), ['2 tasks', '0 tasks']);
+  app.run("completeTask('a')");
+  assert.deepEqual(counts(), ['1 task', '1 task']);
+  app.run("completeTask('b')");
+  assert.deepEqual(counts(), ['0 tasks', '2 tasks']);
+  app.undo();
+  assert.deepEqual(counts(), ['1 task', '1 task']);
+  app.el('languageButton').dispatch('click');
+  assert.deepEqual(counts(), ['1 件', '1 件']);
+});
+
+test('an XS task shows 1 cell in both its card and details without changing plural sizes', () => {
+  const app = boot(saved([task({ id: 'xs', w: 1 }), task({ id: 's', row: 1 })]), 'en', { lists: true });
+  for (const [i, id, label] of [[0, 'xs', /1 × 1 · 1 cell\b/], [1, 's', /2 × 1 · 2 cells\b/]]) {
+    // The area has its own span so compact rows can show just the dimensions.
+    const cardText = app.el('taskList').children[i].innerHTML.replace(/<[^>]*>|&nbsp;/g, ' ').replace(/\s+/g, ' ');
+    assert.match(cardText, label);
+    app.run("openTaskDetail('" + id + "')");
+    assert.match(app.el('taskDetailSummary').innerHTML, label);
+    app.run('closeTaskDetail()');
+  }
 });
 
 test('Reset all synchronizes the status highlight with the all-task list', async () => {
@@ -370,8 +534,13 @@ for (const language of ['ja','en']) {
       assert.equal(app.document.querySelectorAll('[data-i18n]').find(el=>el.dataset.i18n==='localBadge').textContent,current==='ja'?'完全ローカル処理':'Fully local processing');
       const help=current==='ja'?'使い方と注意事項':'How to use & notes';
       assert.equal(app.el('helpButton').getAttribute('aria-label'),help);assert.equal(app.el('helpButton').title,help);assert.equal(app.el('helpTitleText').textContent,help);
-      app.el('helpButton').dispatch('click');assert.equal(app.el('helpDialog').open,true);app.el('closeHelpButton').dispatch('click');assert.equal(app.el('helpDialog').open,false);
-      assert.equal(app.el('versionBadge').textContent,'v'+config.version);assert.equal(app.el('buildVersion').textContent,config.version);
+      app.el('helpButton').dispatch('click');assert.equal(app.el('helpDialog').open,true);
+      const infoLabel=app.document.querySelectorAll('[data-i18n]').find(el=>el.dataset.i18n==='buildInfo');
+      assert.equal(infoLabel.textContent,current==='ja'?'アプリ情報':'About this app');
+      app.el('helpDialog').dispatch('click', { target: infoLabel, detail: 0, clientX: 0, clientY: 0 });
+      assert.equal(app.el('helpDialog').open,true,'keyboard clicks inside Help are not backdrop clicks');
+      app.el('closeHelpButton').dispatch('click');assert.equal(app.el('helpDialog').open,false);
+      assert.equal(app.el('footerVersion').textContent,'v'+config.version);assert.equal(app.el('buildVersion').textContent,config.version);
       button.dispatch('click');
     }
   });
@@ -396,6 +565,7 @@ for (const language of ['ja', 'en']) test(`${language}: mobile Board Add reuses 
   const before = app.state(), add = app.el('boardAddTaskButton');
   assert.ok(add, 'Board needs an Add action on mobile');
   add.dispatch('click'); assert.equal(app.el('taskDialog').open, true);
+  assert.equal(app.el('saveTaskButton').textContent, language === 'ja' ? 'ボードに置く' : 'Place on board');
   assert.equal(app.el('taskTitleInput').value, '');
   app.el('taskTitleInput').value = 'Board-created task'; app.el('taskNoteInput').value = 'Placed immediately'; app.el('taskImportantInput').checked = true;
   app.submit();
@@ -447,7 +617,9 @@ for (const language of ['ja','en']) for (const condition of ['full','fragmented'
 test('a failed Board draft can be resized and saved once in the first available region', () => {
   const app=boot(boardFixture([task({w:1,h:3,row:0,col:1})]),'en',{mobile:true});boardAdd(app);
   app.el('taskWidthInput').value=2;app.el('taskHeightInput').value=2;app.submit();assert.equal(app.el('taskDialog').open,true);
-  app.el('taskWidthInput').value=1;app.el('taskHeightInput').value=3;app.submit();
+  app.el('taskWidthInput').value=1;app.el('taskHeightInput').value=3;
+  app.run('updateSizePresetState()');assert.equal(app.el('taskFormError').hidden,true);
+  app.submit();
   const added=app.state().tasks.at(-1);assert.equal(added.row,0);assert.equal(added.col,0);assert.equal(added.w,1);assert.equal(added.h,3);
   assert.equal(app.el('taskDialog').open,false);const after=app.state();app.submit();assert.deepEqual(app.state(),after,'Repeated submit after modal close must not create an unplaced duplicate');
   assert.deepEqual(boot(app.stored()).state(),after);app.undo();assert.equal(app.state().tasks.length,1);
@@ -456,7 +628,9 @@ test('a failed Board draft can be resized and saved once in the first available 
 for (const close of ['cancelTaskButton','closeTaskDialog','Escape']) test(`Board creation destination cannot leak after ${close} into list Add, Edit, or Duplicate`,()=>{
   const app=boot(saved(),'en',{mobile:true});boardAdd(app);const before=app.state();
   if(close==='Escape')app.el('taskDialog').dispatch('cancel');else app.el(close).dispatch('click');
-  assert.deepEqual(app.state(),before);app.el('addTaskButton').dispatch('click');app.el('taskTitleInput').value='List task';app.submit();
+  assert.deepEqual(app.state(),before);app.el('addTaskButton').dispatch('click');
+  assert.equal(app.el('saveTaskButton').textContent, 'Save');
+  app.el('taskTitleInput').value='List task';app.submit();
   assert.equal(app.state().tasks.at(-1).row,null);assert.equal(app.state().tasks.at(-1).col,null);
   app.run("openTaskDialog('original')");app.el('taskTitleInput').value='Edited';app.submit();assert.equal(app.state().tasks[0].row,0);assert.equal(app.state().tasks[0].col,0);assert.equal(app.state().tasks[0].createdAt,before.tasks[0].createdAt);
   app.duplicate('original');app.submit();assert.equal(app.state().tasks.at(-1).row,null);assert.equal(app.state().tasks.at(-1).col,null);

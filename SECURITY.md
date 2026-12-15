@@ -18,7 +18,7 @@ Include:
 
 ## Trust model
 
-The default template is a static browser application with no backend. Its primary protections are:
+Task Packing is a static browser application with no backend. Its primary protections are:
 
 - No runtime network connection (`connect-src 'none'`).
 - Explicitly pinned and embedded third-party files.
@@ -30,7 +30,9 @@ A generated HTML file is executable code. Distribute it through a trusted channe
 
 ## Input files
 
-Applications created from this template may parse untrusted local files. Implementations should:
+Task Packing reads the JSON file selected by the user or a backup carried in a URL fragment. Neither format is encrypted. The app validates schema version 1, task fields, record limits and unique IDs before asking for confirmation. The review compares counts and board dimensions without rendering task names or notes. A newer import, an edit or a change to the saved state invalidates the pending replacement.
+
+When changing the file handling code:
 
 - Validate type, size, and structure before expensive processing.
 - Avoid unbounded allocation or recursion.
