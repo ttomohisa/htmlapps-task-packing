@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Keep every placed task on the board when using **Compact**. Try a second packing order if needed and preserve the existing Undo when no layout changes.
+- Ask before replacing data from a JSON backup. Show task counts, history counts and board dimensions before restoring.
+- Keep custom size fields open when an intermediate value matches a preset.
+- Simplify the task and history cards while retaining their actions and status indicators.
 - Remove the header version and subtitle. Replace the extra headline and introductory copy with one sentence in Japanese and English.
 - Show the version, MIT license and GitHub link in the desktop footer. Keep the footer and local-processing badge hidden on phones.
 - End Help with **About this app** on all screen sizes, including the version, full MIT license and UTC build time.

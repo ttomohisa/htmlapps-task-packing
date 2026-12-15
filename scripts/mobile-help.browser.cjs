@@ -11,6 +11,89 @@ const normalize = text => text.trim().replace(/\r\n/g, '\n');
 const license = normalize(fs.readFileSync(path.resolve(__dirname, '../LICENSE'), 'utf8'));
 const fits = element => element.scrollWidth <= element.clientWidth + 1;
 
+async function checkCustomSize(page, label, touch = false) {
+  const other = page.locator('#sizePresets [data-custom]');
+  const width = page.locator('#taskWidthInput');
+  const height = page.locator('#taskHeightInput');
+  assert.ok(await width.isHidden(), label + ': new task starts with the S preset');
+  if (touch) await other.tap();
+  else await other.press('Space');
+  await page.locator('#taskWidthInput:focus').waitFor();
+  await width.fill('1'); // 2×1 → 1×1 (XS) → 1×4
+  assert.ok(await height.isVisible(), label + ': intermediate XS must not close Other');
+  assert.ok(await width.evaluate(el => document.activeElement === el), label + ': typing retains Width focus');
+  await page.keyboard.press('Tab');
+  assert.ok(await height.evaluate(el => document.activeElement === el), label + ': Tab reaches Height');
+  await height.fill('4');
+  await height.fill('1');
+  assert.ok(await height.isVisible(), label + ': matching XS via Height must not close Other either');
+  assert.ok(await page.locator('#sizePresets [data-custom].is-active').isVisible(), label + ': Other stays selected');
+  assert.equal(await page.locator('#sizePresets .is-active').count(), 1, label + ': only one size mode selected');
+  await height.fill('4');
+}
+
+async function checkListSize(page, label) {
+  const add = page.locator('#addTaskButton');
+  await add.press('Enter');
+  await page.locator('#taskTitleInput').fill('Custom size');
+  await checkCustomSize(page, label);
+  await page.locator('#saveTaskButton').press('Enter');
+  const task = page.locator('#taskList .task-card').filter({ hasText: 'Custom size' });
+  for (const action of ['Edit', 'Duplicate']) {
+    await task.locator('[data-action="details"]').press('Enter');
+    await page.locator('#taskDetail' + action).press('Enter');
+    assert.ok(await page.locator('#customSizeFields').isVisible(), label + ': ' + action + ' restores Other');
+    assert.equal(await page.locator('#taskWidthInput').inputValue(), '1', label);
+    assert.equal(await page.locator('#taskHeightInput').inputValue(), '4', label);
+    await page.locator('#taskHeightInput').fill('1');
+    assert.ok(await page.locator('#customSizeFields').isVisible(), label + ': editing through XS');
+    await page.locator('#sizePresets [data-w="2"][data-h="2"]').press('Enter');
+    assert.ok(await page.locator('#customSizeFields').isHidden(), label + ': choosing M closes Other');
+    await page.keyboard.press('Escape');
+  }
+  await add.press('Enter');
+  assert.ok(await page.locator('#customSizeFields').isHidden(), label + ': Other does not leak into a new draft');
+  assert.ok(await page.locator('#sizePresets [data-w="2"][data-h="1"].is-active').isVisible(), label + ': reset to S');
+  await page.keyboard.press('Escape');
+}
+
+async function checkRestoreAndCompact(page, mobile, label) {
+  // This layout fits, but packing by area alone strands the tall task.
+  const tasks = [[2, 2, 0, 0], [1, 3, 0, 2], [2, 2, 2, 0]].map(([w, h, row, col], i) => ({
+    id: 'board-' + i, title: 'Board ' + i, w, h, row, col, createdAt: 1700000000000 + i
+  }));
+  const state = { version: 1, board: { rows: 4, cols: 4 }, tasks, history: [] };
+  const file = {
+    name: 'test-board.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ app: 'task-packing', schemaVersion: 1, state }))
+  };
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('task-packing:state-v1')));
+  const before = await stored();
+  if (mobile) await page.locator('[data-page="settingsPage"]').tap();
+  const review = async () => {
+    await page.locator('#importButton').focus();
+    await page.locator('#importFile').setInputFiles(file);
+    await page.locator('#appConfirmDialog[open] #appConfirmCancel:focus').waitFor({ timeout: 5000 });
+    assert.match(await page.locator('#appConfirmMessage').textContent(), /5×5\s*→\s*4×4/, label);
+    assert.deepEqual(await stored(), before, label + ': review does not write the backup');
+  };
+  await review();
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await stored(), before, label + ': cancel keeps local data');
+  await review(); // Selecting the same file again must work.
+  await page.locator('#appConfirmOk').press('Enter');
+  const restored = await stored();
+  assert.deepEqual(restored.board, state.board, label + ': accepted backup');
+  if (mobile) await page.locator('[data-page="boardPage"]').tap();
+  const compact = page.locator('#compactButton');
+  await compact.press('Enter');
+  assert.equal(await page.locator('#board .board-task').count(), 3, label + ': Compact keeps all blocks');
+  assert.notDeepEqual((await stored()).tasks, restored.tasks, label + ': alternate layout found');
+  await compact.press('Enter');
+  await page.locator('#appToastAction').press('Enter');
+  assert.deepEqual(await stored(), restored, label + ': no-op Compact preserves the preceding Undo');
+}
+
 async function checkBoardAdd(page, language, label) {
   const board = page.locator('#boardPage');
   const add = board.locator('#boardAddTaskButton');
@@ -34,7 +117,7 @@ async function checkBoardAdd(page, language, label) {
     const r = el.getBoundingClientRect();
     return document.activeElement === el && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
   }), label + ': focused note is not behind the submit row');
-  await page.locator('#sizePresets [data-custom]').tap();
+  await checkCustomSize(page, label + ' Board', true);
   await page.locator('#taskWidthInput').fill('8');
   await page.locator('#taskHeightInput').fill('8');
   await page.setViewportSize({ width: 320, height: 252 });
@@ -58,6 +141,13 @@ async function checkBoardAdd(page, language, label) {
       el.contains(document.elementFromPoint(r.x + r.width / 2, y)));
   }), label + ': custom size cannot steal focus or hide validation after a quick retry');
   await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator('#taskWidthInput').fill('1');
+  assert.equal(await error.isVisible(), false, label + ': custom size change clears the fit error');
+  await page.locator('#taskHeightInput').fill('1');
+  assert.ok(await page.locator('#customSizeFields').isVisible(), label + ': retry stays in Other at XS');
+  await page.locator('#taskHeightInput').fill('8');
+  await save.tap();
+  assert.ok(await error.isVisible(), label + ': oversized retry still validates');
   await page.locator('#sizePresets [data-w="2"][data-h="1"]').tap();
   assert.equal(await error.isVisible(), false, label + ': stale error cleared');
   await save.tap();
@@ -218,7 +308,9 @@ async function main() {
               await page.locator('#appConfirmCancel').click();
               assert.ok(await task.isVisible(), label + ': cancel keeps task');
             }
+            if ([320, 1360].includes(width)) await checkListSize(page, label + ' Tasks');
             if (width === 320) await checkBoardAdd(page, language, label);
+            if ([320, 1360].includes(width)) await checkRestoreAndCompact(page, width === 320, label);
             if (width > 600) assert.equal(await page.locator('#boardAddTaskButton').isVisible(), false, label + ': no desktop Board Add');
             assert.deepEqual(errors, [], label + ': console errors');
             assert.deepEqual(requests, [], label + ': external runtime requests');

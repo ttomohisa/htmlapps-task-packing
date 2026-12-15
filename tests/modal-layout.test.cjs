@@ -54,12 +54,23 @@ function confirmation() {
   }
   const document = { activeElement: new Element() };
   const $ = selector => { if (!nodes.has(selector)) nodes.set(selector, new Element()); return nodes.get(selector); };
-  const context = vm.createContext({ $, document, HTMLElement: Element, requestAnimationFrame: fn => fn(), t: key => key });
+  const frames = [];
+  const context = vm.createContext({ $, document, HTMLElement: Element, requestAnimationFrame: fn => frames.push(fn), t: key => key });
   const production = html.split('\n').find(line => line.startsWith('      const AppConfirm='));
   assert.ok(production, 'Production confirmation component is present');
   vm.runInContext(production + '\nglobalThis.ask = AppConfirm.ask;', context);
-  return { $, ask: context.ask };
+  return { $, ask: context.ask, document, paint: () => frames.splice(0).forEach(fn => fn()) };
 }
+
+test('Cancel is the safe default without stealing focus from a quickly chosen Restore', async () => {
+  const app = confirmation(), result = app.ask({ confirmLabel: 'Restore', tone: 'danger' });
+  assert.equal(app.document.activeElement, app.$('#appConfirmCancel'));
+  app.$('#appConfirmOk').focus();
+  app.paint();
+  assert.equal(app.document.activeElement, app.$('#appConfirmOk'));
+  app.document.activeElement.click();
+  assert.equal(await result, true);
+});
 
 for (const [id, expected] of [['#appConfirmOk', true], ['#appConfirmCancel', false], ['#appConfirmClose', false]]) {
   test(`keyboard activation of ${id} keeps its result after the click bubbles`, async () => {

@@ -30,7 +30,7 @@ GitHub Pages only serves the initial HTML. Task data, board placement, completio
 - **Complete from the board** — Every placed task has a visible completion control. Completion can be undone immediately from the toast.
 - **Keep completion history separate** — Restore completed tasks, delete individual history entries, or clear the full history after confirmation. On desktop the history panel starts collapsed, and the task list can also be collapsed when you want more visual focus.
 - **Open details explicitly** — Use the **Details** action in the task list or completion history, or tap/click a board task. Tiny 1×1 blocks still open the same readable detail view, including elapsed days since the task was added.
-- **Compact the board** — Repack placed tasks deterministically to recover larger contiguous free space.
+- **Compact the board** — Try another layout without taking any tasks off the board.
 - **Save the current board as PNG** — Export a clean shareable image of the current capacity board, preserving task sizes, Important colors, titles, notes, and board usage without UI controls.
 - **Open an always-on-top Mini board when supported** — On browsers with Document Picture-in-Picture, a compact board shows titles and note previews where space allows, and provides completion plus latest-completion Undo. The button stays hidden when the API is unavailable.
 - **Stay local** — Data is stored in browser localStorage, JSON backup/restore is the primary portable backup, an optional URL backup is available for small data sets, and runtime network access is blocked by CSP.
@@ -65,7 +65,7 @@ Use **EN / JA** to switch languages without losing your search or saved data. Op
 On desktop, the footer shows the version, MIT license and GitHub link. On screens up to 600px wide, the footer and **Fully local processing** badge are hidden. Use the bottom tabs to switch panels.
 
 1. Choose **Add** in the task list or, on a phone, **Add task** at the top right of the Board. Enter a title.
-2. Choose its size. Use XS–XL for quick sizing, or choose **Other** to reveal custom width/height fields.
+2. Choose XS–XL or select **Other** to enter a width and height of 1–8 cells each. The fields stay open as you type, even if the numbers match a preset. Select XS–XL to hide them.
 3. Optionally mark the task as **Important** and add a note. From the Board, tap **Place on board** to use the first space that fits. If the task doesn't fit, the form stays open so you can try a smaller size. From the task list, tap **Save** to keep the task unplaced.
 4. On desktop, drag an unplaced task onto the board. The **Place** action can also auto-place a single task into the first suitable free area.
 5. On mobile, use **Place multiple** to select several unplaced tasks. The app simulates the whole selection first and commits only when every selected task can be placed.
@@ -81,8 +81,8 @@ On desktop, the footer shows the version, MIT license and GitHub link. On screen
 
 Use the buttons next to search to switch between two views:
 
-- **Cards** show the mini size grid, note preview, status badges, and labeled actions. Use this when you want more context while planning.
-- **Rows** keep each task to one compact line and use icon actions for higher information density. Use this when you have many tasks to scan or reorder quickly.
+- **Cards** show a small size grid, the number of cells, placement status, a note preview and labeled actions. A flag marks important tasks.
+- **Rows** show the title, dimensions and action icons on one line. A filled dot means the task is on the board. A hollow dot means it is unplaced.
 
 Both views use the same task order and support drag reordering. Switching views does not change task data or JSON backup schema; the selected view is stored only as a local UI preference.
 
@@ -96,7 +96,9 @@ Task Packing intentionally does not define one cell as a fixed number of minutes
 
 ### Board metrics
 
-The board reports both **free cells** and the **largest free rectangle**. This matters because ten scattered empty cells may still be unable to fit a 3×2 task. Use **Compact** when you want to repack placed tasks and create larger contiguous space.
+The board shows **free cells** and the **largest free rectangle**. Even ten free cells may not fit a 3×2 task if they are scattered.
+
+**Compact** tries to group the free cells together. It moves tasks only if it finds a different layout that fits every task already on the board. Unplaced tasks stay in the list. Use **Undo** to restore the previous layout.
 
 ### Completion history
 
@@ -123,7 +125,9 @@ Use JSON for sensitive tasks, long backups, or transfers from a local HTML file.
 
 ## JSON backup format
 
-Choose **Board & data → Save** to download a JSON backup. **Restore JSON** replaces the current data as soon as you choose a valid file. Save a copy first if you want to keep it.
+Choose **Board & data → Save** to download a JSON backup. To restore it, choose **Restore JSON** and select the file. Compare the task counts, history counts and board dimensions. **Cancel** keeps your data. **Restore** replaces it rather than merging the two, so save a copy first if you need one.
+
+If another tab changes the saved data, reload and review the backup again before restoring.
 
 Backups use schema version `1` and contain the board dimensions, active task order, task sizes, Important flags, valid placements, notes, and completion history.
 
@@ -222,4 +226,4 @@ Licensed under the [MIT License](LICENSE).
 
 ### Regression tests
 
-Run `node --test` with Node.js 20 or newer. `scripts/check-repository.ps1` runs the dependency-free task behavior tests before building and verifying both HTML variants, then checks brand representations and modal contracts across source and readable releases. The test DOM adapter does not model native dialog, layout, or focus behavior; browser verification is still required.
+Use Node.js 20 or newer. Run `scripts/check-repository.ps1` first, then `node --test`. The full suite reads the generated `dist/index.html`. The PowerShell script runs the dependency-free task behavior tests before building and verifying both HTML variants, then checks brand representations and modal contracts across source and readable releases. The test DOM adapter does not model native dialog, layout, or focus behavior; browser verification is still required.
