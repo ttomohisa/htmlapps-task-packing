@@ -1,7 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
+- Keep the grabbed point under the pointer while dragging. Show the proposed board position with a solid outline or mark invalid positions with a dashed, hatched outline.
+- Show the insertion gap in Cards and Rows. On touchscreens, drag the handle to reorder or swipe the title to scroll. Keep hidden tasks in their relative order when a filter is active.
+- Cancel interrupted drags without saving a partial change. Check for newer saved data before accepting a drop.
+- Group board sizing and JSON controls in **Board & data**. Separate the URL warning and the destructive reset action.
+- Build a versioned tag and GitHub Release from a verified version increase on `main`.
 - Keep every placed task on the board when using **Compact**. Try a second packing order if needed and preserve the existing Undo when no layout changes.
 - Ask before replacing data from a JSON backup. Show task counts, history counts and board dimensions before restoring.
 - Keep custom size fields open when an intermediate value matches a preset.
@@ -19,12 +24,8 @@
 - Synchronize initial header and build-information version labels with the release configuration.
 - Add modal-layout contracts, keyboard child-action bubbling regressions, and Japanese/English Help guidance; preserve the existing local-processing shield.
 
-## 1.0.4 - 2026-10-09
+### Earlier changes already included in the v1.0.5 tag
 
-- Normalize brand icon backgrounds to #16624f with exact 25% corner radii across SVG assets, header icons, and embedded favicons, preserving existing artwork.
-- Add focused brand representation regression checks.
-
-## Unreleased
 - Normalize mobile text-size adjustment without restricting zoom and keep the English product-name language stable across JA/EN switches.
 - Restore the detailed Help/basic-operation prose at the user’s request, retaining the earlier removal of language-switch and Help-dismissal instructions.
 - Add a mobile Board entry point for the existing task form; saving keeps Board selected and places the task directly using existing first-fit rules. No-fit validation retains the draft without creating a task; creation and placement share one Undo. List Add and Duplicate remain unplaced.
@@ -40,6 +41,11 @@
 - Fixed Enter/Space on board completion controls and stale main-window Undo after Mini board Undo.
 - Fixed legacy sample detection so explicitly normal tasks, including sample copies, stay normal after reload, Undo, and JSON restore.
 - Added dependency-free task-flow regression tests and Japanese/English guidance.
+
+## 1.0.4 - 2026-10-09
+
+- Normalize brand icon backgrounds to #16624f with exact 25% corner radii across SVG assets, header icons, and embedded favicons, preserving existing artwork.
+- Add focused brand representation regression checks.
 
 ## 1.0.3 - 2026-10-07
 

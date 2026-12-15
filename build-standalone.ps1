@@ -9,6 +9,13 @@ $ProgressPreference = "SilentlyContinue"
 Set-StrictMode -Version Latest
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
+# A rerun of the same main push must produce the same release checksums.
+$generatedAtUtc = [DateTime]::UtcNow.ToString("o")
+if (-not [string]::IsNullOrEmpty($env:SOURCE_DATE_EPOCH)) {
+  if ($env:SOURCE_DATE_EPOCH -notmatch '\A[0-9]+\z') { throw "Invalid SOURCE_DATE_EPOCH" }
+  $generatedAtUtc = [DateTimeOffset]::FromUnixTimeSeconds([long]$env:SOURCE_DATE_EPOCH).UtcDateTime.ToString("o")
+}
+
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $TemplatePath = Join-Path $Root "src\index.template.html"
 $AppConfigPath = Join-Path $Root "app.config.json"
@@ -285,7 +292,7 @@ if (-not $licenseText) { throw "LICENSE must contain the app license." }
 $manifest = [ordered]@{
   schemaVersion = 2
   builder = "single-html-app-template/1.0"
-  generatedAtUtc = [DateTime]::UtcNow.ToString("o")
+  generatedAtUtc = $generatedAtUtc
   licenseText = $licenseText
   app = [ordered]@{
     name = [string]$appConfig.name
@@ -353,7 +360,8 @@ if (-not $SkipSelfExtract -and ($appConfig.build.PSObject.Properties.Name -conta
       -InputPath $OutputPath `
       -OutputPath $selfExtractOutputPath `
       -AppName ([string]$appConfig.name) `
-      -AppNameJa ([string]$appConfig.nameJa)
+      -AppNameJa ([string]$appConfig.nameJa) `
+      -GeneratedAtUtc $generatedAtUtc
   }
 }
 
@@ -378,7 +386,7 @@ foreach ($dependencyEntry in $manifestDependencies) {
 }
 $sizeReport = [ordered]@{
   schemaVersion = 1
-  generatedAtUtc = [DateTime]::UtcNow.ToString("o")
+  generatedAtUtc = $generatedAtUtc
   readableHtmlBytes = [long]$readableBytes
   selfExtractHtmlBytes = [long]$selfExtractBytes
   embeddedAssetOriginalBytes = [long]$assetRawBytes

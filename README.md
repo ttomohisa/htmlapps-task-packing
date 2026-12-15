@@ -52,7 +52,7 @@ Open the [GitHub Pages demo](https://ttomohisa.github.io/htmlapps-task-packing/)
 
 ### Use the standalone HTML
 
-1. Open [task-packing.html](task-packing.html) on GitHub and select **Download raw file**.
+1. Download the regular HTML from the [latest release](https://github.com/ttomohisa/htmlapps-task-packing/releases/latest), or open [task-packing.html](task-packing.html) on GitHub and select **Download raw file**.
 2. Open it in a current desktop or mobile browser.
 3. Add tasks and start placing them on the board.
 
@@ -69,13 +69,13 @@ On desktop, the footer shows the version, MIT license and GitHub link. On screen
 3. Optionally mark the task as **Important** and add a note. From the Board, tap **Place on board** to use the first space that fits. If the task doesn't fit, the form stays open so you can try a smaller size. From the task list, tap **Save** to keep the task unplaced.
 4. On desktop, drag an unplaced task onto the board. The **Place** action can also auto-place a single task into the first suitable free area.
 5. On mobile, use **Place multiple** to select several unplaced tasks. The app simulates the whole selection first and commits only when every selected task can be placed.
-6. Moving a board task is drag-only. Tap or click a task block to open its details. In the task list, use the explicit **Details** action instead of clicking the whole card. On desktop, drag a placed task back to the task list to unplace it.
+6. Drag a tile by any part of its body. It follows the spot you grabbed. A solid green outline shows where it fits. A dashed red outline means you cannot place it there. Tap or click for details. On desktop, drag the tile back to the list to unplace it.
 7. Complete a task from the task list or directly from its board block. Use the toast to Undo accidental completion.
 8. Review completed work in **Completion history**. On desktop, this panel starts collapsed. Restore entries to the task list, delete one entry, or use **Clear all** when you no longer need the history.
-9. Resize the board whenever your planning horizon changes. Tasks that no longer fit are preserved and returned to the unplaced list.
+9. Select a board size under **Board & data** (the **Settings** tab on phones), or enter the columns and rows and choose **Apply**. Tasks that no longer fit stay in the list as unplaced.
 10. While built-in examples remain, a **Clear sample data** banner appears at the top of the task list. Use it after you understand the flow; it removes only sample items, the banner then disappears, and the action can be undone from the toast.
 11. Use **Save image** in the board toolbar when you want a PNG snapshot of the current board without operation controls.
-12. Save a JSON backup from **Board & data** when you want a portable copy of your local state. For a small data set, **Copy URL** is available as a secondary convenience option. **Reset all** returns the app to its initial state, including the built-in sample data.
+12. Choose **Board & data → Save JSON** to keep a portable backup. Confirming **Reset all** deletes your tasks and history and brings back the sample board.
 
 ### Task list views
 
@@ -84,7 +84,9 @@ Use the buttons next to search to switch between two views:
 - **Cards** show a small size grid, the number of cells, placement status, a note preview and labeled actions. A flag marks important tasks.
 - **Rows** show the title, dimensions and action icons on one line. A filled dot means the task is on the board. A hollow dot means it is unplaced.
 
-Both views use the same task order and support drag reordering. Switching views does not change task data or JSON backup schema; the selected view is stored only as a local UI preference.
+In either view, drag the dotted handle to the right of the task name. Other tasks slide aside to show where the task will go. With a mouse, you can also drag the card body, away from its buttons. On a phone, swipe the title or note to scroll. Reordering is disabled during **Place multiple**.
+
+Both views share the same order. Reordering a filtered list keeps hidden tasks in their original order relative to each other. The view preference stays in this browser and is not part of a backup.
 
 ### Focus on important tasks
 
@@ -125,7 +127,7 @@ Use JSON for sensitive tasks, long backups, or transfers from a local HTML file.
 
 ## JSON backup format
 
-Choose **Board & data → Save** to download a JSON backup. To restore it, choose **Restore JSON** and select the file. Compare the task counts, history counts and board dimensions. **Cancel** keeps your data. **Restore** replaces it rather than merging the two, so save a copy first if you need one.
+Enter a filename under **Board & data** and choose **Save JSON**. The app adds the `.json` extension. To restore it, choose **Restore JSON** and select the file. Compare the task counts, history counts and board dimensions. **Cancel** keeps your data. **Restore** replaces it rather than merging the two, so save a copy first if you need one.
 
 If another tab changes the saved data, reload and review the backup again before restoring.
 
@@ -156,6 +158,10 @@ The repository includes workflows for standalone validation and GitHub Pages dep
 
 Each deployment rebuilds the standalone HTML and runs repository verification before publishing `dist/`.
 
+## Tags and GitHub Releases
+
+When a version increase in `app.config.json` reaches `main`, a separate workflow builds and verifies the app. It tags that commit as `v<version>` and publishes a GitHub Release with the readable HTML, self-extracting HTML, ZIP and `SHA256SUMS.txt`. Opening or updating a pull request does not publish a release.
+
 ## Development and build layout
 
 ```text
@@ -175,7 +181,8 @@ Each deployment rebuilds the standalone HTML and runs repository verification be
 │  └─ index.self-extract.html    # Self-extracting standalone build
 └─ .github/workflows/
    ├─ build-standalone.yml       # Pull request validation
-   └─ deploy-pages.yml           # GitHub Pages deployment
+   ├─ deploy-pages.yml           # GitHub Pages deployment
+   └─ release.yml                # Tags and distribution files for new versions
 ```
 
 ### Build locally on Windows
@@ -226,4 +233,4 @@ Licensed under the [MIT License](LICENSE).
 
 ### Regression tests
 
-Use Node.js 20 or newer. Run `scripts/check-repository.ps1` first, then `node --test`. The full suite reads the generated `dist/index.html`. The PowerShell script runs the dependency-free task behavior tests before building and verifying both HTML variants, then checks brand representations and modal contracts across source and readable releases. The test DOM adapter does not model native dialog, layout, or focus behavior; browser verification is still required.
+Use Node.js 20 or newer. Run `scripts/check-repository.ps1` first, then `node --test`. The full suite reads the generated `dist/index.html`. The PowerShell script runs the dependency-free task behavior tests before building and verifying both HTML variants, then checks brand representations and modal contracts across source and readable releases. The PR preview also runs `scripts/mobile-help.browser.cjs` and `scripts/list-drag.browser.cjs` in Chromium. See [VERIFY_OFFLINE.md](VERIFY_OFFLINE.md) for manual checks.

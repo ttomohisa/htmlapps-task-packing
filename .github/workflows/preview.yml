@@ -42,7 +42,7 @@ jobs:
         Copy-Item -LiteralPath dist/index.html -Destination task-packing.html -Force
         node --test tests/mobile-build-info.test.cjs
         if ($LASTEXITCODE -ne 0) { throw "Mobile build information regression failed." }
-    - name: Verify mobile Help in Chromium
+    - name: Verify Help, settings and drag interactions in Chromium
       shell: pwsh
       run: |
         $testTools = Join-Path $env:RUNNER_TEMP "mobile-help-tests"
@@ -54,6 +54,8 @@ jobs:
         New-Item -ItemType Directory -Force -Path test-results/mobile-help | Out-Null
         node scripts/mobile-help.browser.cjs 2>&1 | Tee-Object -FilePath test-results/mobile-help/results.log
         if ($LASTEXITCODE -ne 0) { throw "Mobile Help browser regression failed." }
+        node scripts/list-drag.browser.cjs 2>&1 | Tee-Object -FilePath test-results/mobile-help/list-drag.log
+        if ($LASTEXITCODE -ne 0) { throw "Task list drag regression failed." }
     - name: Upload mobile Help browser evidence
       if: always()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

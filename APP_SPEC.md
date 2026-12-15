@@ -3,10 +3,10 @@
 ## 1. Product identity
 
 - **Working name:** Task Packing
-- **Current implementation version:** v1.0.5
+- **Current implementation version:** v1.1.0
 - **One-sentence purpose:** Give tasks physical size and fit them onto a finite board so capacity is visible before more work is accepted.
 - **Primary users:** Individuals who want a lightweight local-first alternative to endless task backlogs.
-- **Release artifacts:** `dist/index.html` and `dist/index.self-extract.html`
+- **Build outputs:** `dist/index.html` and `dist/index.self-extract.html`. Copy the former to `task-packing.html` for the checked-in download. A version increase on `main` triggers validation, a `v<version>` tag on that exact commit, and a GitHub Release with both versioned HTML files, a ZIP and `SHA256SUMS.txt`.
 
 ## 2. Problem and outcome
 
@@ -88,7 +88,7 @@ Normal ToDo lists can grow without limit. Task Packing keeps a normal task inven
 - On phones, show one **タスクを追加 / Add task** button beside the Board title. Give it a touch target at least 44px tall. Keep the compact heading in view when scrolling at widths up to 600px and heights of at least 480px. On shorter screens, let it scroll with the Board. Keep Board Add available on coarse-pointer landscape screens up to 960×500px, without changing the desktop layout.
 - Board Add opens the shared task form. **ボードに置く / Place on board** creates and places the task atomically using first fit and current occupancy. Keep Board selected on submit, cancellation or rotation. If no region fits, show the reason above the actions without making the user scroll to find it. Keep the entire draft, create nothing, and clear the fit message on a size change. Existing validation, persistence and single-step Undo apply. List Add and Duplicate still create unplaced tasks. No schema-1 changes.
 - Header and lead font sizes remain language-independent. Use 100% text-size-adjust (including the WebKit prefix) to normalize mobile automatic text inflation while preserving browser zoom; mark the unchanged English product name with lang="en".
-- Help explains the main operations, including custom sizing, direct placement with mobile Board Add, all-or-nothing compaction and review before restoring a backup. Keep privacy, storage/data-loss, backup validation, board resize/drag, limits, mini-board, and offline notes. Do not reintroduce the removed language-switching or Help-dismissal instructions.
+- Help explains the main operations, including custom sizing, direct placement with mobile Board Add, grip reordering, valid and invalid drop outlines, all-or-nothing compaction and review before restoring a backup. Keep privacy, storage/data-loss, backup validation, board resize/drag, limits, mini-board, and offline notes. Do not reintroduce the removed language-switching or Help-dismissal instructions.
 - Mobile multi-placement must work without HTML drag-and-drop and must validate capacity before committing.
 - Visible keyboard focus, accessible Details/Complete labels, and keyboard-selectable board tasks.
 - Native Help, task, detail, and confirmation dialogs lock both document scroll containers while modal. Their existing scrolling cards and sticky headers remain unchanged; closing restores normal page scrolling.
@@ -126,7 +126,10 @@ Current stable desktop and mobile Chromium, Firefox, and Safari. Direct `file://
 - Changing a custom size from 2×1 through 1×1 to 1×4 keeps both fields visible and keyboard focus in the edited field. Selecting M hides the fields and applies 2×2. Edit and Duplicate reopen a non-preset size in Other. New drafts start at S (2×1).
 - Completing from the board removes the task, creates a history record, and offers Undo.
 - History is separate from the task list, provides per-entry Details, supports per-entry deletion, bulk clear with confirmation, and can restore tasks.
-- Task-list order persists after drag reordering.
+- Task-list order persists after drag reordering in Cards and Rows. The lifted copy follows the original grab point. Neighbors move to show the insertion gap without changing stored data. When filtering, move only the dragged item before or after a visible neighbor. Hidden items keep their relative order.
+- With a mouse, drag a task by its handle or the card body, not an action button. Touch sorting starts only from the handle, leaving the body available for scrolling. Disable it during bulk placement. Respect reduced motion.
+- For a board move, keep the original grabbed cell under the pointer. Show a solid green outline where the tile fits, or a dashed red outline with hatching on overlap or overflow. Never extend the grid. Invalid and interrupted drags clear the preview without changing data. A stale drop must not overwrite a newer saved state.
+- In **Board & data**, show the selected board preset, custom dimensions and Apply. Group Save JSON and Restore JSON under the editable filename. Explain URL backup separately, including the local path warning on `file:` only. Keep Reset all and its consequences distinct from backup actions. Settings controls must be at least 44px tall and fit at 320px in both languages.
 - Dragging a placed task onto the task list unplaces it.
 - Dragging active tasks to history completes them; dragging history back restores them.
 - Shrinking the board does not delete tasks.

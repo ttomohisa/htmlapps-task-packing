@@ -97,9 +97,6 @@
     .bulk-check { display:grid; place-items:center; width:24px; height:24px; flex:0 0 auto; padding:0; border:1px solid var(--line-strong); border-radius:7px; background:#fff; color:transparent; cursor:pointer; }
     .bulk-check.is-checked { border-color:var(--accent); background:var(--accent); color:#fff; }
     .bulk-check svg { width:15px; height:15px; }
-    .task-card.reorder-before::before,.task-card.reorder-after::after { content:""; position:absolute; left:0; right:0; height:3px; background:var(--accent); pointer-events:none; }
-    .task-card.reorder-before::before { top:0; }
-    .task-card.reorder-after::after { bottom:0; }
     .task-card-head { display:flex; align-items:flex-start; gap:8px; min-height:0; }
     .drag-handle { order:1; display:grid; place-items:center; width:18px; height:21px; flex:0 0 auto; color:#888c85; cursor:grab; }
     .drag-handle svg { width:12px; height:17px; }
@@ -146,6 +143,19 @@
     .task-list.is-row-view .task-actions { flex:0 0 auto; gap:0; margin:0; }
     .task-list.is-row-view .task-link { display:grid; place-items:center; width:28px; height:30px; padding:0; }
     .task-list.is-row-view .task-link > span { display:none; }
+    /* Keep the real article in the grid. It marks the destination while the copy follows the pointer. */
+    #taskList.is-sorting { overflow-anchor:none; }
+    #taskList.is-sorting > .task-card:not(.dragging) { z-index:1; background:var(--surface); transition:transform 150ms ease; }
+    #taskList.is-sorting > .dragging { opacity:1; border-color:transparent; }
+    #taskList.is-sorting > .dragging > * { opacity:0; pointer-events:none; }
+    #taskList.is-sorting > .dragging::before { content:""; position:absolute; inset:3px 0; border:1px dashed color-mix(in srgb,var(--accent) 62%,var(--line)); border-radius:6px; background:color-mix(in srgb,var(--accent-soft) 58%,var(--surface)); pointer-events:none; }
+    .task-list.drag-lift { display:block; min-height:0; max-height:none; overflow:visible; padding:0; }
+    .task-list.drag-lift > .task-card,.history-item.drag-lift { border-radius:6px; background:var(--surface); box-shadow:0 0 0 5px var(--surface),0 0 0 6px var(--line),0 16px 36px rgba(20,35,28,.26); opacity:.98; }
+    .task-list.drag-lift > .task-card { height:100%; }
+    .drag-handle { position:relative; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+    @media (any-pointer:coarse) {
+      .drag-handle::before { content:""; position:absolute; right:-3px; top:50%; transform:translateY(-50%); width:44px; height:44px; }
+    }
     .empty-state { display:grid; place-items:center; align-content:center; min-height:220px; padding:28px 18px; text-align:center; color:var(--muted); }
     .empty-state svg { width:36px; height:36px; margin-bottom:10px; color:var(--line-strong); }
     .empty-state strong { display:block; margin-bottom:4px; color:var(--text); font-size:13px; }
@@ -180,9 +190,7 @@
     .board { --cols:5; --rows:5; position:relative; display:grid; grid-template-columns:repeat(var(--cols),minmax(0,1fr)); grid-template-rows:repeat(var(--rows),minmax(0,1fr)); gap:2px; width:100%; min-width:calc(var(--cols) * 56px); aspect-ratio:var(--cols)/var(--rows); min-height:360px; padding:4px; border:1px solid var(--line-strong); border-radius:13px; background:var(--line); overflow:hidden; touch-action:manipulation; }
     .grid-cell { position:relative; min-width:0; min-height:0; border:0; border-radius:3px; background:#fafaf8; cursor:default; padding:0; }
     .grid-cell:hover { background:#f3f3ef; }
-    .grid-cell.preview-valid { background:#d8ede5; }
-    .grid-cell.preview-invalid { background:#f8dddd; }
-    .grid-cell.drop-target { box-shadow:inset 0 0 0 2px var(--accent); }
+
     .board-task { container-type:size; position:relative; z-index:3; min-width:0; min-height:0; margin:1px; padding:10px 42px 10px 10px; border:1px solid color-mix(in srgb,var(--accent) 25%,transparent); border-radius:9px; background:linear-gradient(145deg,#e7f3ee,#d9ece4); color:#124b3d; box-shadow:0 2px 7px rgba(22,98,79,.12); cursor:grab; overflow:hidden; user-select:none; -webkit-user-select:none; touch-action:none; -webkit-touch-callout:none; }
     .board-task:hover { box-shadow:0 4px 12px rgba(22,98,79,.18); }
     .board-task.is-important { border-color:#c77900; background:linear-gradient(145deg,#fff3dc,#ffe0a7); color:#6f4700; box-shadow:0 2px 7px rgba(160,101,0,.14); }
@@ -191,7 +199,14 @@
     .board-task-complete:hover { background:#fff; }
     .board-task-complete svg { width:18px; height:18px; }
     .board-task.is-selected { box-shadow:0 0 0 2px #fff,0 0 0 4px var(--accent); }
-    .board-task.dragging { opacity:.4; }
+    .board-task.dragging { opacity:.25; }
+    /* Keep the floating copy under the snapped outline and out of hit testing. */
+    .drag-lift { position:fixed; z-index:110; top:0; left:0; margin:0; pointer-events:none; will-change:translate; transition:none; }
+    .board-task.drag-lift { opacity:.96; box-shadow:0 12px 30px rgba(18,52,42,.25),0 2px 6px rgba(18,52,42,.16); }
+    .board-drop-guide { position:relative; z-index:111; min-width:0; min-height:0; overflow:hidden; pointer-events:none; border:2px solid var(--accent); border-radius:8px; background:rgba(22,98,79,.06); box-shadow:0 0 0 1px #fff; }
+    .board-drop-guide.from-list { padding:6px; background:rgba(220,239,231,.96); color:#124b3d; }
+    .board-drop-guide.from-list.is-important { background:rgba(255,235,196,.96); color:#6f4700; }
+    .board-drop-guide.is-invalid { border-style:dashed; border-color:var(--danger); background-image:repeating-linear-gradient(-45deg,rgba(179,38,30,.10) 0 3px,transparent 3px 10px); }
     .board-task-title { display:block; font-size:clamp(12px,1.5vw,16px); font-weight:820; line-height:1.28; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; }
     .board-task-note-preview { display:-webkit-box; width:100%; margin:5px 0 0; overflow:hidden; color:color-mix(in srgb,currentColor 72%,transparent); text-align:left; font-size:clamp(10px,1.05vw,12px); font-weight:590; line-height:1.34; -webkit-box-orient:vertical; -webkit-line-clamp:4; white-space:pre-wrap; overflow-wrap:anywhere; }
     @container (max-height:72px) { .board-task-note-preview { display:none; } }
@@ -209,32 +224,40 @@
     .mini-stat { padding:9px 10px; border-radius:10px; background:var(--surface-muted); }
     .mini-stat span { display:block; color:var(--muted); font-size:9px; }
     .mini-stat strong { display:block; margin-top:2px; font-size:12px; }
-    .settings-panel { margin-top:18px; }
-    .settings-grid { display:grid; grid-template-columns:1.15fr 1fr 1fr; gap:14px; padding:16px 18px 18px; }
-    .setting-group { min-width:0; }
-    .setting-group h3 { margin:0 0 7px; font-size:12px; }
-    .setting-group p { margin:0 0 10px; color:var(--muted); font-size:10px; }
-    .preset-row { display:flex; flex-wrap:wrap; gap:6px; }
-    .preset { min-height:32px; padding:5px 9px; border:1px solid var(--line); border-radius:9px; background:var(--surface); cursor:pointer; font-size:11px; font-weight:740; }
-    .preset.is-active { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); }
-    .dimension-row { display:flex; align-items:end; gap:7px; margin-top:8px; }
+    .settings-panel { margin-top:18px; border-radius:10px; box-shadow:none; }
+    .settings-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,.9fr); gap:18px clamp(18px,3vw,40px); padding:18px; }
+    .settings-grid h3 { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0 0 10px; font-size:14px; }
+    .settings-grid p,.board-range { margin:0; color:var(--muted); font-size:12px; font-weight:400; line-height:1.55; }
+    .settings-grid .button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:7px 10px; border-radius:6px; font-size:13px; }
+    .settings-grid .button svg { flex:none; }
+    .settings-grid :is(button,input) { scroll-margin-block:calc(var(--header-height) + 12px) calc(var(--mobile-bar-height) + env(safe-area-inset-bottom) + 12px); }
+    .settings-grid :is(button,input):focus-visible,.filename-control:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
+    .preset-row { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); background:var(--surface-muted); border-radius:6px; }
+    .preset { min-height:44px; padding:6px 2px; border:0; border-radius:6px; background:transparent; cursor:pointer; font-size:14px; font-weight:650; }
+    .preset:hover { background:var(--surface-hover); }
+    .preset.is-active { color:#fff; background:var(--accent); }
+    .dimension-row { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) minmax(72px,1fr); align-items:end; gap:8px; margin:10px 0 8px; }
+    .dimension-x { display:grid; place-items:center; height:44px; color:var(--muted); }
     .field { display:grid; gap:5px; min-width:0; }
     .field label { color:var(--muted); font-size:10px; font-weight:730; }
     .field input,.field select,.field textarea { width:100%; min-height:38px; border:1px solid var(--line); border-radius:9px; background:#fbfbf9; padding:8px 9px; }
     .field textarea { min-height:76px; resize:vertical; }
-    .dimension-row .field { width:74px; }
-    .dimension-x { padding-bottom:9px; color:var(--muted); }
-    .backup-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px; align-items:end; }
-    .backup-secondary { display:flex; align-items:center; gap:10px; margin-top:10px; padding-top:10px; border-top:1px dashed var(--line); }
-    .backup-secondary-copy { flex:1; min-width:0; }
-    .backup-secondary-copy strong { display:block; font-size:10.5px; line-height:1.35; }
-    .backup-secondary-copy span { display:block; margin-top:2px; color:var(--muted); font-size:9px; line-height:1.45; }
-    .backup-secondary .button { flex:0 0 auto; white-space:nowrap; }
-    .filename-control { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; overflow:hidden; border:1px solid var(--line); border-radius:9px; background:#fbfbf9; }
-    .filename-control input { width:100%; min-width:0; min-height:36px; padding:7px 8px; border:0; outline:0; background:transparent; }
-    .filename-control span { padding:0 8px; color:var(--muted); font-size:10px; }
-    .file-input { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
-    .danger-zone { display:flex; gap:7px; flex-wrap:wrap; }
+    .settings-grid label { font-size:12px; color:var(--muted); font-weight:550; }
+    .settings-grid .field input { min-width:0; min-height:44px; padding:8px; border-color:#858d87; border-radius:6px; background:var(--surface); font-size:16px; }
+    .settings-grid .button.secondary { border-color:var(--accent); color:var(--accent); }
+    .settings-grid .button.secondary:hover { background:var(--accent-soft); }
+    .filename-control { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; border:1px solid #858d87; border-radius:6px; }
+    .settings-grid .filename-control input { border:0; }
+    .settings-grid .filename-control input:focus-visible { outline:0; }
+    .filename-control span { padding-right:10px; color:var(--muted); font-size:13px; }
+    .backup-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:8px; }
+    .backup-row .button { padding-inline:4px; }
+    .backup-secondary { margin-top:-10px; }
+    .backup-secondary .button { padding-inline:2px; border:none; background:none; color:var(--accent); text-decoration:underline; text-underline-offset:4px; font-weight:600; }
+    .danger-zone { grid-column:1/-1; display:flex; align-items:center; gap:14px; border-top:1px solid var(--line); padding-top:16px; }
+    .backup-secondary .button:hover { color:var(--accent-hover); text-decoration-thickness:2px; }
+    .danger-zone .button { flex:none; border-color:color-mix(in srgb,var(--danger) 65%,var(--surface)); }
+    .danger-zone .button:hover { border-color:var(--danger); background:#fbe9e7; }
     .sample-clear[hidden] { display:none !important; }
     .sample-data-banner { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin:12px 14px 0; padding:10px 12px 6px; border-radius:6px; background:#f3f6f3; }
     .sample-data-banner[hidden] { display:none !important; }
@@ -328,8 +351,9 @@
     .app-mobile-page { display:block; }
     @media (max-width:900px) {
       .desktop-layout { grid-template-columns:minmax(250px,310px) minmax(0,1fr); gap:12px; }
-      .settings-grid { grid-template-columns:1fr 1fr; }
-      .settings-grid .setting-group:last-child { grid-column:1/-1; }
+      .settings-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .backup-secondary { grid-column:1/-1; display:flex; gap:14px; align-items:center; margin-top:0; }
+      .backup-secondary .button { flex:none; }
       .board-wrap { padding:10px; }
     }
     @media (max-width:600px) {
@@ -379,8 +403,9 @@
       .board-footer { gap:6px; }
       .mini-stat { padding:8px; }
       .settings-panel { margin-top:0; }
-      .settings-grid { grid-template-columns:1fr; padding:14px; }
-      .settings-grid .setting-group:last-child { grid-column:auto; }
+      .settings-grid { grid-template-columns:minmax(0,1fr); padding:14px; }
+      .backup-secondary { display:block; margin-top:-10px; }
+      .danger-zone { align-items:flex-start; flex-direction:column; gap:8px; }
       .mobile-bottom-bar { position:fixed; z-index:80; left:0; right:0; bottom:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; padding:6px 10px calc(6px + env(safe-area-inset-bottom)); border-top:1px solid color-mix(in srgb,var(--line) 82%,transparent); background:rgba(255,255,255,.95); box-shadow:0 -8px 24px rgba(20,22,20,.06); backdrop-filter:blur(18px) saturate(1.35); }
       .mobile-nav-item { min-width:0; min-height:54px; padding:5px 4px; border:0; border-radius:12px; background:transparent; color:var(--muted); display:grid; place-items:center; align-content:center; gap:3px; font-size:10px; font-weight:750; cursor:pointer; }
       .mobile-nav-item svg { width:21px; height:21px; }
@@ -415,6 +440,9 @@
     @media (max-width:600px) and (min-height:480px) {
       .board-panel > .panel-head { position:sticky; top:calc(var(--header-height) + 1px); z-index:5; background:var(--surface); border-radius:13px 13px 0 0; }
       .board-panel :is(button,.board-task) { scroll-margin-top:calc(var(--header-height) + 66px); }
+    }
+    @media (prefers-reduced-motion:no-preference) {
+      .board-task.drag-lift,.task-list.drag-lift > .task-card,.history-item.drag-lift { rotate:.45deg; scale:1.012; }
     }
     @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; transition:none!important; animation:none!important; } }
   </style>
@@ -521,12 +549,11 @@
     </div>
 
     <section class="panel settings-panel app-mobile-page" id="settingsPage" aria-labelledby="settingsTitle">
-      <div class="panel-head"><h2 id="settingsTitle" data-i18n="settingsTitle">ボードとデータ</h2><p class="panel-subtitle" data-i18n="settingsSubtitle">ボードサイズはいつでも変更できます。縮小で収まらないタスクは一覧へ戻ります。</p></div>
+      <div class="panel-head"><h2 id="settingsTitle" data-i18n="settingsTitle">ボードとデータ</h2></div>
       <div class="settings-grid">
-        <div class="setting-group">
-          <h3 data-i18n="boardSize">ボードサイズ</h3>
-          <p data-i18n="boardSizeHelp">4×4、5×5、7×7、9×9のプリセット、または縦横を個別に指定できます。</p>
-          <div class="preset-row" id="boardPresets">
+        <div>
+          <h3 id="boardSizeTitle"><span data-i18n="boardSize">ボードサイズ</span><span class="board-range" data-i18n="boardRange">縦横とも3〜16マス</span></h3>
+          <div class="preset-row" id="boardPresets" role="group" aria-labelledby="boardSizeTitle" aria-describedby="boardSizeHelp">
             <button class="preset" type="button" data-rows="4" data-cols="4">4 × 4</button>
             <button class="preset is-active" type="button" data-rows="5" data-cols="5">5 × 5</button>
             <button class="preset" type="button" data-rows="7" data-cols="7">7 × 7</button>
@@ -534,28 +561,41 @@
           </div>
           <div class="dimension-row">
             <div class="field"><label for="boardCols" data-i18n="columns">横</label><input id="boardCols" type="number" min="3" max="16" inputmode="numeric" value="5"></div>
-            <span class="dimension-x">×</span>
+            <span class="dimension-x" aria-hidden="true">×</span>
             <div class="field"><label for="boardRows" data-i18n="rows">縦</label><input id="boardRows" type="number" min="3" max="16" inputmode="numeric" value="5"></div>
-            <button class="button small" id="applyBoardSizeButton" type="button" data-i18n="apply">適用</button>
+            <button class="button secondary" id="applyBoardSizeButton" type="button" data-i18n="apply" aria-describedby="boardSizeHelp">適用</button>
           </div>
+          <p id="boardSizeHelp" data-i18n="boardSizeHelp">収まらなくなったタスクは未配置に戻ります。</p>
         </div>
-        <div class="setting-group">
+        <div>
           <h3 data-i18n="backupTitle">バックアップ</h3>
-          <p data-i18n="backupHelp">JSON保存が基本です。タスク・完了履歴・配置・ボードサイズをまとめて保存できます。</p>
-          <div class="backup-row">
-            <div class="field"><label for="outputFilename" data-i18n="outputFilename">ファイル名</label><div class="filename-control"><input id="outputFilename" value="task-packing-backup" aria-describedby="outputFilenameHint"><span>.json</span></div><span class="sr-only" id="outputFilenameHint" data-i18n="outputFilenameHint">拡張子は自動で .json が付きます</span></div>
-            <button class="button small" id="exportButton" type="button" data-i18n="export">保存</button>
+          <div class="field">
+            <label for="outputFilename" data-i18n="outputFilename">ファイル名</label>
+            <div class="filename-control"><input id="outputFilename" value="task-packing-backup" aria-describedby="outputFilenameHint"><span>.json</span></div>
+            <span class="sr-only" id="outputFilenameHint" data-i18n="outputFilenameHint">拡張子は自動で .json が付きます</span>
           </div>
-          <div style="margin-top:7px"><input class="file-input" id="importFile" type="file" accept="application/json,.json"><button class="button small" id="importButton" type="button" data-i18n="import">JSONから復元</button></div>
-          <div class="backup-secondary">
-            <div class="backup-secondary-copy"><strong data-i18n="urlBackupTitle">URLバックアップ（補助）</strong><span data-i18n="urlBackupHelp">少量のデータをURLの#以降に圧縮して保存します。暗号化はされず、ローカルで開いた場合はファイルのパスも含みます。別の端末に移すときはJSONを使ってください。</span></div>
-            <button class="button small" id="copyBackupUrlButton" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.1-1.1"/></svg> <span data-i18n="copyBackupUrl">URLをコピー</span></button>
+          <div class="backup-row">
+            <button class="button primary" id="exportButton" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+              <span data-i18n="export">JSONを保存</span>
+            </button>
+            <input id="importFile" type="file" accept="application/json,.json" hidden>
+            <button class="button secondary" id="importButton" type="button" aria-haspopup="dialog">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 16v4h16v-4"/></svg>
+              <span data-i18n="import">JSONから復元</span>
+            </button>
           </div>
         </div>
-        <div class="setting-group">
-          <h3 data-i18n="dataTitle">データ管理</h3>
-          <p data-i18n="dataHelp">データはこのブラウザーのlocalStorageに自動保存されます。</p>
-          <div class="danger-zone"><button class="button danger small" id="resetButton" type="button" data-i18n="resetAll">すべてリセット</button></div>
+        <div class="backup-secondary">
+          <button class="button" id="copyBackupUrlButton" type="button" aria-describedby="urlBackupHelp">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.1-1.1"/></svg>
+            <span data-i18n="copyBackupUrl">URLをコピー</span>
+          </button>
+          <p id="urlBackupHelp"><span data-i18n="urlBackupHelp">URLの「#」以降に全データが入ります。暗号化されません。</span> <span id="localUrlHelp" data-i18n="localUrlHelp" hidden>このHTMLの保存場所も含まれます。</span></p>
+        </div>
+        <div class="danger-zone">
+          <button class="button danger" id="resetButton" type="button" data-i18n="resetAll" aria-describedby="resetHelp" aria-haspopup="dialog">すべてリセット</button>
+          <p id="resetHelp" data-i18n="resetHelp">タスクと完了履歴を削除し、サンプルに戻します。</p>
         </div>
       </div>
     </section>
@@ -641,13 +681,14 @@
           <li data-i18n="helpStep2">PCでは「配置」かドラッグでボードに置きます。スマホの「まとめて配置」では、選んだタスクがすべて収まるときだけ配置します。</li>
           <li data-i18n="helpNoteDrag">ボード上のタスクはドラッグで移動し、タップすると詳細が開きます。チェックを押すと完了履歴に移り、そこから一覧に戻せます。</li>
         </ol>
+        <p data-i18n="helpReorder">一覧では、タスク名の右にあるつまみをドラッグして順番を変えます。スマホでスクロールするときは、タスク名やメモをなぞってください。</p>
         <p data-i18n="helpTaskFilters">「重要のみ」は配置状況や名前・メモの検索と組み合わせられます。絞り込むのは一覧だけで、並び順やボード、バックアップは変わりません。</p>
         <p data-i18n="helpDuplicate">タスクや完了履歴の詳細で「複製」を押すと、名前・メモ・大きさ・重要度を引き継げます。保存すると元のデータはそのままで、未配置のコピーができます。</p>
         <p data-i18n="helpMiniBoard">対応ブラウザーでは「ミニボード」を常に手前に表示できます。空きがあればメモも表示します。ミニボードで直前の完了を取り消すと、ほかの編集を残して元の順番に戻ります。元の場所に置けないときは未配置になります。</p>
         <h3 data-i18n="helpNotesTitle">注意事項</h3>
         <ul>
           <li data-i18n="helpStep3">ボードは4×4、5×5、7×7、9×9から選ぶか、縦横をそれぞれ3〜16マスに指定できます。</li>
-          <li data-i18n="helpStep4">ほかのタスクと重なる場所や、ボードからはみ出す場所には置けません。空きマスの数と「最大の空き長方形」を確認してください。</li>
+          <li data-i18n="helpStep4">緑の実線は置ける場所、赤い破線は置けない場所です。ほかのタスクと重なる場所や、ボードからはみ出す場所には置けません。</li>
           <li data-i18n="helpCompact">「詰め直す」はボード上のタスクがすべて収まる場合だけ並べ替えます。直後の「元に戻す」で取り消せます。</li>
           <li data-i18n="helpNoteResize">ボードを縮めても、収まらないタスクは未配置で一覧に残ります。</li>
           <li data-i18n="helpTaskLimit">タスクと完了履歴は各500件までです。上限に達したら、JSONを保存してから不要な項目を整理してください。</li>
@@ -655,7 +696,7 @@
         <h3 data-i18n="helpPrivacyTitle">保存とプライバシー</h3>
         <p data-i18n="helpPrivacyBody">タスクや完了履歴はブラウザー内で処理し、サーバーには送信しません。</p>
         <ul>
-          <li data-i18n="helpNoteStorage">このブラウザーに自動保存しますが、サイトデータを消すと失われます。大切なデータはJSONでも保存してください。</li>
+          <li data-i18n="helpNoteStorage">サイトデータを消すと、自動保存したタスクも消えます。残したいときは「ボードとデータ」の「JSONを保存」を使ってください。</li>
           <li data-i18n="helpUrlBackup">少量のデータならURLでもバックアップできます。内容は暗号化されず、URLを知る人は誰でも読めます。</li>
           <li data-i18n="helpBackupValidation">JSONやURLから復元するときは、件数とボードサイズを確認してください。「復元する」を押すと現在のデータを置き換えます。形式の誤り、IDの重複、件数超過がある場合や、復元前にデータや選択ファイルが変わった場合は反映しません。</li>
         </ul>
@@ -696,8 +737,8 @@
       window.addEventListener('pagehide',()=>{blobUrls.forEach(url=>URL.revokeObjectURL(url));blobUrls.clear();});
 
       const translations={
-        ja:{helpTitle:'使い方と注意事項',close:'閉じる',lead:'作業量に合わせてタスクをボードに並べます。',localBadge:'完全ローカル処理',tasksTitle:'タスク一覧',addTask:'追加',searchTasks:'タスクを検索',searchPlaceholder:'検索',filterLabel:'表示フィルター',filterAll:'すべて',filterUnplaced:'未配置',filterPlaced:'配置済み',filterImportant:'重要のみ',viewModeLabel:'表示方法',viewCards:'カード表示',viewRows:'1行表示',viewCardsShort:'カード',viewRowsShort:'1行',historyTitle:'完了履歴',clearHistory:'すべて削除',clearHistoryTitle:'完了履歴をすべて削除しますか？',clearHistoryMessage:'完了履歴をすべて削除します。この操作は元に戻せません。',historyCleared:'完了履歴をすべて削除しました',historyEmptyTitle:'完了したタスクはまだありません',historyEmptyBody:'ボードのチェックボタンから完了すると、ここに履歴が残ります。',historyRestore:'タスクへ戻す',completedAt:'完了',boardTitle:'キャパシティボード',miniBoard:'ミニボード',miniBoardClose:'ミニボードを閉じる',miniBoardUnsupported:'このブラウザーではミニボードを利用できません。対応ブラウザーのHTTPSページでお試しください。',miniBoardFailed:'ミニボードを開けませんでした',saveBoardImage:'画像保存',boardImageSaved:'ボード画像を保存しました',boardImageFailed:'ボード画像を作成できませんでした',used:'使用',compact:'詰め直す',clearBoard:'全て外す',cancel:'キャンセル',boardAria:'タスク配置ボード',freeCells:'空きマス',largestSpace:'最大の空き長方形',unplacedCount:'未配置タスク',settingsTitle:'ボードとデータ',settingsSubtitle:'ボードサイズはいつでも変更できます。縮小で収まらないタスクは一覧へ戻ります。',boardSize:'ボードサイズ',boardSizeHelp:'4×4、5×5、7×7、9×9のプリセット、または縦横を個別に指定できます。',columns:'横',rows:'縦',apply:'適用',backupTitle:'バックアップ',backupHelp:'JSON保存が基本です。タスク・完了履歴・配置・ボードサイズをまとめて保存できます。',urlBackupTitle:'URLバックアップ（補助）',urlBackupHelp:'少量のデータをURLの#以降に圧縮して保存します。暗号化はされず、ローカルで開いた場合はファイルのパスも含みます。別の端末に移すときはJSONを使ってください。',copyBackupUrl:'URLをコピー',urlBackupCopied:'圧縮したバックアップURLをコピーしました',urlBackupUnsupported:'このブラウザーでは圧縮URLバックアップを利用できません',urlBackupTooLarge:'URLが長くなりすぎるため、JSONバックアップを使ってください',urlBackupCopyFailed:'URLをコピーできませんでした',urlBackupRestoreTitle:'URLバックアップを復元しますか？',jsonBackupRestoreTitle:'JSONから復元しますか？',backupRestoreMessage:'現在のデータを置き換えます。元には戻せません。\n\n現在 → 復元後\nタスク：{tasks}\n完了履歴：{history}\nボード（横×縦）：{board}',backupRestore:'復元する',backupStorageChanged:'別のタブでデータが変わりました。再読み込みしてから復元してください。',urlBackupInvalid:'URLバックアップを読み込めませんでした',outputFilename:'ファイル名',outputFilenameHint:'拡張子は自動で .json が付きます',export:'保存',import:'JSONから復元',dataTitle:'データ管理',dataHelp:'タスクと完了履歴はこのブラウザーのlocalStorageに自動保存されます。',clearSample:'サンプルデータをクリア',sampleBannerTitle:'サンプルタスクを表示中',sampleBannerBody:'使い方を確認できたら、サンプルだけ削除できます。',clearSampleTitle:'サンプルデータをクリアしますか？',clearSampleMessage:'初期サンプルのタスクと、そのサンプルから作られた完了履歴だけを削除します。あなたが追加したタスクや履歴は残ります。',sampleCleared:'サンプルデータをクリアしました',resetAll:'すべてリセット',buildInfo:'アプリ情報',appVersion:'バージョン',appLicense:'ライセンス',builtAt:'生成日時',licenseTextTitle:'ライセンス全文',boardUsage:'タップで詳細 · ドラッグで移動 · ✓で完了',navTasks:'タスク',navBoard:'ボード',navHistory:'履歴',navSettings:'設定',helpBackupValidation:'JSONやURLから復元するときは、件数とボードサイズを確認してください。「復元する」を押すと現在のデータを置き換えます。形式の誤り、IDの重複、件数超過がある場合や、復元前にデータや選択ファイルが変わった場合は反映しません。',helpTaskFilters:'「重要のみ」は配置状況や名前・メモの検索と組み合わせられます。絞り込むのは一覧だけで、並び順やボード、バックアップは変わりません。',helpDuplicate:'タスクや完了履歴の詳細で「複製」を押すと、名前・メモ・大きさ・重要度を引き継げます。保存すると元のデータはそのままで、未配置のコピーができます。',helpTaskLimit:'タスクと完了履歴は各500件までです。上限に達したら、JSONを保存してから不要な項目を整理してください。',duplicate:'複製',historyLimitReached:'完了履歴は500件までです。JSONバックアップを保存し、不要な履歴を削除してから完了してください。',taskLimitReached:'タスクは500件までです。既存のタスクを完了または削除してから保存してください。',newTask:'タスクを追加',editTask:'タスクを編集',taskName:'タスク名',taskNamePlaceholder:'例: READMEを更新',notePlaceholder:'完了条件や補足',taskSize:'大きさ',otherSize:'その他',note:'メモ',details:'詳細',viewNote:'メモを見る',dragReorder:'ドラッグで並べ替え',historyDeleted:'完了履歴から削除しました',miniUndo:'元に戻す',collapse:'閉じる',expand:'開く',bulkPlaceStart:'まとめて配置',bulkSelected:'件選択中',bulkPlaceButton:'ボードへ追加',bulkPlaceButtonCount:'{count}件をボードへ追加',bulkNoSelection:'配置するタスクを選んでください',bulkPlaced:'件をボードへ配置しました',bulkNoCapacity:'選択したタスク分の空きマスが足りません',bulkNoShape:'空きマス数は足りていますが、まとめて配置できる空き形状が見つかりません。選択数を減らすか「詰め直す」を試してください',taskDetails:'タスク詳細',elapsedDays:'経過日数',dayUnit:'日',daysUnit:'日',noNote:'メモはありません',important:'重要',importantHelp:'重要タスクはボード上で色を変えて目立たせます。',widthCells:'横マス',heightCells:'縦マス',noteOptional:'メモ（任意）',saveTask:'保存',placeOnBoard:'ボードに置く',helpBasicsTitle:'基本操作',helpStep1:'タスク一覧の「追加」で名前と大きさを決めます。「その他」では横と縦をそれぞれ1〜8マスで指定できます。スマホではボードの「タスクを追加」から「ボードに置く」を押すと、空きマスに直接配置できます。',helpStep2:'PCでは「配置」かドラッグでボードに置きます。スマホの「まとめて配置」では、選んだタスクがすべて収まるときだけ配置します。',helpStep3:'ボードは4×4、5×5、7×7、9×9から選ぶか、縦横をそれぞれ3〜16マスに指定できます。',helpStep4:'ほかのタスクと重なる場所や、ボードからはみ出す場所には置けません。空きマスの数と「最大の空き長方形」を確認してください。',helpPrivacyTitle:'保存とプライバシー',helpPrivacyBody:'タスクや完了履歴はブラウザー内で処理し、サーバーには送信しません。',helpNotesTitle:'注意事項',helpNoteStorage:'このブラウザーに自動保存しますが、サイトデータを消すと失われます。大切なデータはJSONでも保存してください。',helpUrlBackup:'少量のデータならURLでもバックアップできます。内容は暗号化されず、URLを知る人は誰でも読めます。',helpNoteResize:'ボードを縮めても、収まらないタスクは未配置で一覧に残ります。',helpNoteDrag:'ボード上のタスクはドラッグで移動し、タップすると詳細が開きます。チェックを押すと完了履歴に移り、そこから一覧に戻せます。',helpMiniBoard:'対応ブラウザーでは「ミニボード」を常に手前に表示できます。空きがあればメモも表示します。ミニボードで直前の完了を取り消すと、ほかの編集を残して元の順番に戻ります。元の場所に置けないときは未配置になります。',helpOffline:'ダウンロードしたHTMLはオフラインでも開けます。',taskSingular:'件',tasksUnit:'件',cellSingular:'マス',cellsUnit:'マス',placed:'配置済み',unplaced:'未配置',place:'配置',unplace:'外す',complete:'完了',edit:'編集',delete:'削除',noTasksTitle:'タスクがありません',noTasksBody:'まずは「追加」から、やることと大きさを登録してください。',noMatchesTitle:'該当するタスクがありません',noMatchesBody:'検索語やフィルターを変更してください。',taskAdded:'タスクを追加しました',taskUpdated:'タスクを更新しました',taskDeleted:'タスクを削除しました',taskCompleted:'タスクを完了しました',taskRestored:'タスク一覧へ戻しました',undo:'元に戻す',undone:'元に戻しました',placedToast:'ボードに配置しました',unplacedToast:'ボードから外しました',cannotPlace:'ここには置けません',boardCleared:'すべてのタスクをボードから外しました',nothingToCompact:'配置済みタスクはありません',compacted:'ボードを詰め直しました',compactNoFit:'別の配置が見つからず、ボードはそのままです',compactUnchanged:'配置はそのままです',helpCompact:'「詰め直す」はボード上のタスクがすべて収まる場合だけ並べ替えます。直後の「元に戻す」で取り消せます。',boardResized:'ボードサイズを変更しました',tasksReturned:'件のタスクが未配置へ戻りました',backupSaved:'バックアップを保存しました',backupLoaded:'バックアップを復元しました',invalidBackup:'このバックアップは読み込めません',resetTitle:'すべてリセットしますか？',resetMessage:'タスク、完了履歴、配置、ボードサイズを初期状態へ戻し、サンプルデータも再作成します。この操作は元に戻せません。',resetConfirm:'リセット',resetDone:'サンプルデータを含む初期状態へ戻しました',deleteTitle:'タスクを削除しますか？',deleteMessage:'このタスクを一覧から削除します。',deleteConfirm:'削除',sizeTooLarge:'タスクの大きさがボードより大きいため未配置に戻しました',customSizeError:'ボードサイズは縦横とも3〜16で指定してください。',taskSizeError:'タスクサイズは縦横とも1〜8で指定してください。',boardAddNoFit:'この大きさでは置けません。サイズを小さくするか、キャンセルしてボードを整理・拡大してください。',confirmTitle:'確認',confirmAction:'実行する'},
-        en:{helpTitle:'How to use & notes',close:'Close',lead:'Size tasks to see what fits on the board.',localBadge:'Fully local processing',tasksTitle:'Task list',addTask:'Add',searchTasks:'Search tasks',searchPlaceholder:'Search',filterLabel:'Task filter',filterAll:'All',filterUnplaced:'Unplaced',filterPlaced:'Placed',filterImportant:'Important only',viewModeLabel:'View mode',viewCards:'Card view',viewRows:'Compact rows',viewCardsShort:'Cards',viewRowsShort:'Rows',historyTitle:'Completion history',clearHistory:'Clear all',clearHistoryTitle:'Clear all completion history?',clearHistoryMessage:'This permanently deletes every item in completion history. This cannot be undone.',historyCleared:'Completion history cleared',historyEmptyTitle:'No completed tasks yet',historyEmptyBody:'Complete a task from the board and it will appear here.',historyRestore:'Restore to tasks',completedAt:'Completed',boardTitle:'Capacity board',miniBoard:'Mini board',miniBoardClose:'Close mini board',miniBoardUnsupported:'Mini board is not available in this browser. Try a supported browser on an HTTPS page.',miniBoardFailed:'Could not open the mini board',saveBoardImage:'Save image',boardImageSaved:'Board image saved',boardImageFailed:'Could not create the board image',used:'used',compact:'Compact',clearBoard:'Remove all',cancel:'Cancel',boardAria:'Task capacity board',freeCells:'Free cells',largestSpace:'Largest free rectangle',unplacedCount:'Unplaced tasks',settingsTitle:'Board & data',settingsSubtitle:'Resize the board anytime. Tasks that no longer fit return to the list.',boardSize:'Board size',boardSizeHelp:'Use 4×4, 5×5, 7×7, or 9×9 presets, or set rows and columns independently.',columns:'Columns',rows:'Rows',apply:'Apply',backupTitle:'Backup',backupHelp:'JSON is the recommended backup. It saves tasks, completion history, positions, and board size together.',urlBackupTitle:'URL backup (secondary)',urlBackupHelp:'Small backups are compressed after #, not encrypted. The URL includes the file path when opened locally. Use JSON to move between devices.',copyBackupUrl:'Copy URL',urlBackupCopied:'Compressed backup URL copied',urlBackupUnsupported:'Compressed URL backup is not supported in this browser',urlBackupTooLarge:'This backup makes the URL too long. Use a JSON backup instead',urlBackupCopyFailed:'Could not copy the backup URL',urlBackupRestoreTitle:'Restore URL backup?',jsonBackupRestoreTitle:'Restore JSON backup?',backupRestoreMessage:'This replaces your current data and cannot be undone.\n\nCurrent → After restore\nActive tasks: {tasks}\nCompletion history: {history}\nBoard (W×H): {board}',backupRestore:'Restore',backupStorageChanged:'Data changed in another tab. Reload before restoring.',urlBackupInvalid:'Could not read the URL backup',outputFilename:'Filename',outputFilenameHint:'The .json extension is added automatically',export:'Save',import:'Restore JSON',dataTitle:'Data',dataHelp:'Tasks and completion history are automatically saved to localStorage in this browser.',clearSample:'Clear sample data',sampleBannerTitle:'Sample tasks are active',sampleBannerBody:'Once you know the flow, remove only the built-in samples.',clearSampleTitle:'Clear sample data?',clearSampleMessage:'This removes only the built-in sample tasks and completion-history entries created from those samples. Tasks and history you added are kept.',sampleCleared:'Sample data cleared',resetAll:'Reset all',buildInfo:'About this app',appVersion:'Version',appLicense:'License',builtAt:'Built at',licenseTextTitle:'Full license text',boardUsage:'Tap for details · Drag to move · ✓ to complete',navTasks:'Tasks',navBoard:'Board',navHistory:'History',navSettings:'Settings',helpBackupValidation:'Check the counts and board size before choosing Restore. This replaces your current data. Invalid backups, duplicate IDs and oversized lists are rejected. Changes to your data or a new import cancel a pending restore.',helpTaskFilters:'Combine Important only with placement filters and a title or note search. This filters the list without changing task order, the board or backups.',helpDuplicate:'In the details of an active or completed task, choose Duplicate to reuse its title, note, size and importance. Save creates an unplaced copy and leaves the original intact.',helpTaskLimit:'Tasks and completion history each hold up to 500 entries. At the limit, save a JSON backup before removing entries.',duplicate:'Duplicate',historyLimitReached:'The limit is 500 history entries. Save a JSON backup and delete unneeded history before completing another task.',taskLimitReached:'The limit is 500 active tasks. Complete or delete an existing task before saving.',newTask:'Add task',editTask:'Edit task',taskName:'Task name',taskNamePlaceholder:'e.g. Update README',notePlaceholder:'Done criteria or extra context',taskSize:'Size',otherSize:'Other',note:'Note',details:'Details',viewNote:'View note',dragReorder:'Drag to reorder',historyDeleted:'Removed from completion history',miniUndo:'Undo',collapse:'Collapse',expand:'Expand',bulkPlaceStart:'Place multiple',bulkSelected:'selected',bulkPlaceButton:'Add to board',bulkPlaceButtonCount:'Add {count} to board',bulkNoSelection:'Select at least one task to place',bulkPlaced:'tasks placed on the board',bulkNoCapacity:'There are not enough free cells for the selected tasks',bulkNoShape:'There are enough free cells, but no suitable layout was found. Select fewer tasks or try Compact first',taskDetails:'Task details',elapsedDays:'Elapsed',dayUnit:'day',daysUnit:'days',noNote:'No note',important:'Important',importantHelp:'Important tasks use a different color on the board.',widthCells:'Width',heightCells:'Height',noteOptional:'Note (optional)',saveTask:'Save',placeOnBoard:'Place on board',helpBasicsTitle:'Basics',helpStep1:'Choose Add in the task list and set a title and size. Choose Other to set the width and height to 1–8 cells each. On mobile, choose Add task on the Board, then Place on board to put the task directly in free space.',helpStep2:'On desktop, choose Place or drag a task onto the board. On mobile, Place multiple adds the selected tasks only if they all fit.',helpStep3:'Choose a 4×4, 5×5, 7×7 or 9×9 board, or set rows and columns separately from 3 to 16.',helpStep4:'Tasks cannot overlap or extend beyond the board. Check both Free cells and Largest free rectangle.',helpPrivacyTitle:'Storage and privacy',helpPrivacyBody:'Tasks and completion history stay in this browser. The app does not send them to a server.',helpNotesTitle:'Notes',helpNoteStorage:'Clearing site data erases your autosaved tasks. Save a JSON backup of anything you want to keep.',helpUrlBackup:'URL backups are for small data sets. They are not encrypted. Anyone with the URL can read the contents.',helpNoteResize:'When you shrink the board, tasks that no longer fit stay in the list as unplaced.',helpNoteDrag:'Drag a task to move it or tap it for details. The check mark moves it to Completion history, where you can restore it.',helpMiniBoard:'On supported browsers, Mini board stays on top and shows notes when space allows. Undo the last completion there to restore the original list position without losing later edits. If the original spot is taken, the task returns unplaced.',helpOffline:'You can open the downloaded HTML file offline.',taskSingular:'task',tasksUnit:'tasks',cellSingular:'cell',cellsUnit:'cells',placed:'Placed',unplaced:'Unplaced',place:'Place',unplace:'Remove',complete:'Complete',edit:'Edit',delete:'Delete',noTasksTitle:'No tasks yet',noTasksBody:'Use Add to create a task and choose its size.',noMatchesTitle:'No matching tasks',noMatchesBody:'Change the search text or filter.',taskAdded:'Task added',taskUpdated:'Task updated',taskDeleted:'Task deleted',taskCompleted:'Task completed',taskRestored:'Restored to task list',undo:'Undo',undone:'Restored',placedToast:'Placed on the board',unplacedToast:'Removed from board',cannotPlace:'It does not fit here',boardCleared:'Removed all tasks from the board',nothingToCompact:'There are no placed tasks',compacted:'Compacted the board',compactNoFit:'No other layout found. Board unchanged.',compactUnchanged:'Layout unchanged.',helpCompact:'Compact rearranges tasks only if everything on the board still fits. Choose Undo to restore the previous layout.',boardResized:'Board resized',tasksReturned:'tasks returned to the unplaced list',backupSaved:'Backup saved',backupLoaded:'Backup restored',invalidBackup:'This backup cannot be loaded',resetTitle:'Reset everything?',resetMessage:'This resets tasks, completion history, positions, and board settings, and recreates the built-in sample data. This cannot be undone.',resetConfirm:'Reset',resetDone:'Reset complete with sample data restored',deleteTitle:'Delete this task?',deleteMessage:'This removes the task from the list.',deleteConfirm:'Delete',sizeTooLarge:'The task is larger than the board and was returned to the unplaced list',customSizeError:'Board rows and columns must be between 3 and 16.',taskSizeError:'Task width and height must be between 1 and 8.',boardAddNoFit:'This task won’t fit. Try a smaller size, or cancel and rearrange or enlarge the board.',confirmTitle:'Confirm',confirmAction:'Continue'}
+        ja:{helpTitle:'使い方と注意事項',close:'閉じる',lead:'作業量に合わせてタスクをボードに並べます。',localBadge:'完全ローカル処理',tasksTitle:'タスク一覧',addTask:'追加',searchTasks:'タスクを検索',searchPlaceholder:'検索',filterLabel:'表示フィルター',filterAll:'すべて',filterUnplaced:'未配置',filterPlaced:'配置済み',filterImportant:'重要のみ',viewModeLabel:'表示方法',viewCards:'カード表示',viewRows:'1行表示',viewCardsShort:'カード',viewRowsShort:'1行',historyTitle:'完了履歴',clearHistory:'すべて削除',clearHistoryTitle:'完了履歴をすべて削除しますか？',clearHistoryMessage:'完了履歴をすべて削除します。この操作は元に戻せません。',historyCleared:'完了履歴をすべて削除しました',historyEmptyTitle:'完了したタスクはまだありません',historyEmptyBody:'ボードのチェックボタンから完了すると、ここに履歴が残ります。',historyRestore:'タスクへ戻す',completedAt:'完了',boardTitle:'キャパシティボード',miniBoard:'ミニボード',miniBoardClose:'ミニボードを閉じる',miniBoardUnsupported:'このブラウザーではミニボードを利用できません。対応ブラウザーのHTTPSページでお試しください。',miniBoardFailed:'ミニボードを開けませんでした',saveBoardImage:'画像保存',boardImageSaved:'ボード画像を保存しました',boardImageFailed:'ボード画像を作成できませんでした',used:'使用',compact:'詰め直す',clearBoard:'全て外す',cancel:'キャンセル',boardAria:'タスク配置ボード',freeCells:'空きマス',largestSpace:'最大の空き長方形',unplacedCount:'未配置タスク',settingsTitle:'ボードとデータ',boardSize:'ボードサイズ',boardRange:'縦横とも3〜16マス',boardSizeHelp:'収まらなくなったタスクは未配置に戻ります。',columns:'横',rows:'縦',apply:'適用',backupTitle:'バックアップ',urlBackupHelp:'URLの「#」以降に全データが入ります。暗号化されません。',localUrlHelp:'このHTMLの保存場所も含まれます。',copyBackupUrl:'URLをコピー',urlBackupCopied:'圧縮したバックアップURLをコピーしました',urlBackupUnsupported:'このブラウザーでは圧縮URLバックアップを利用できません',urlBackupTooLarge:'URLが長くなりすぎるため、JSONバックアップを使ってください',urlBackupCopyFailed:'URLをコピーできませんでした',urlBackupRestoreTitle:'URLバックアップを復元しますか？',jsonBackupRestoreTitle:'JSONから復元しますか？',backupRestoreMessage:'現在のデータを置き換えます。元には戻せません。\n\n現在 → 復元後\nタスク：{tasks}\n完了履歴：{history}\nボード（横×縦）：{board}',backupRestore:'復元する',backupStorageChanged:'別のタブでデータが変わりました。再読み込みしてからやり直してください。',urlBackupInvalid:'URLバックアップを読み込めませんでした',outputFilename:'ファイル名',outputFilenameHint:'拡張子は自動で .json が付きます',export:'JSONを保存',import:'JSONから復元',resetHelp:'タスクと完了履歴を削除し、サンプルに戻します。',clearSample:'サンプルデータをクリア',sampleBannerTitle:'サンプルタスクを表示中',sampleBannerBody:'使い方を確認できたら、サンプルだけ削除できます。',clearSampleTitle:'サンプルデータをクリアしますか？',clearSampleMessage:'初期サンプルのタスクと、そのサンプルから作られた完了履歴だけを削除します。あなたが追加したタスクや履歴は残ります。',sampleCleared:'サンプルデータをクリアしました',resetAll:'すべてリセット',buildInfo:'アプリ情報',appVersion:'バージョン',appLicense:'ライセンス',builtAt:'生成日時',licenseTextTitle:'ライセンス全文',boardUsage:'タップで詳細 · ドラッグで移動 · ✓で完了',navTasks:'タスク',navBoard:'ボード',navHistory:'履歴',navSettings:'設定',helpBackupValidation:'JSONやURLから復元するときは、件数とボードサイズを確認してください。「復元する」を押すと現在のデータを置き換えます。形式の誤り、IDの重複、件数超過がある場合や、復元前にデータや選択ファイルが変わった場合は反映しません。',helpReorder:'一覧では、タスク名の右にあるつまみをドラッグして順番を変えます。スマホでスクロールするときは、タスク名やメモをなぞってください。',helpTaskFilters:'「重要のみ」は配置状況や名前・メモの検索と組み合わせられます。絞り込むのは一覧だけで、並び順やボード、バックアップは変わりません。',helpDuplicate:'タスクや完了履歴の詳細で「複製」を押すと、名前・メモ・大きさ・重要度を引き継げます。保存すると元のデータはそのままで、未配置のコピーができます。',helpTaskLimit:'タスクと完了履歴は各500件までです。上限に達したら、JSONを保存してから不要な項目を整理してください。',duplicate:'複製',historyLimitReached:'完了履歴は500件までです。JSONバックアップを保存し、不要な履歴を削除してから完了してください。',taskLimitReached:'タスクは500件までです。既存のタスクを完了または削除してから保存してください。',newTask:'タスクを追加',editTask:'タスクを編集',taskName:'タスク名',taskNamePlaceholder:'例: READMEを更新',notePlaceholder:'完了条件や補足',taskSize:'大きさ',otherSize:'その他',note:'メモ',details:'詳細',viewNote:'メモを見る',dragReorder:'ドラッグで並べ替え',historyDeleted:'完了履歴から削除しました',miniUndo:'元に戻す',collapse:'閉じる',expand:'開く',bulkPlaceStart:'まとめて配置',bulkSelected:'件選択中',bulkPlaceButton:'ボードへ追加',bulkPlaceButtonCount:'{count}件をボードへ追加',bulkNoSelection:'配置するタスクを選んでください',bulkPlaced:'件をボードへ配置しました',bulkNoCapacity:'選択したタスク分の空きマスが足りません',bulkNoShape:'空きマス数は足りていますが、まとめて配置できる空き形状が見つかりません。選択数を減らすか「詰め直す」を試してください',taskDetails:'タスク詳細',elapsedDays:'経過日数',dayUnit:'日',daysUnit:'日',noNote:'メモはありません',important:'重要',importantHelp:'重要タスクはボード上で色を変えて目立たせます。',widthCells:'横マス',heightCells:'縦マス',noteOptional:'メモ（任意）',saveTask:'保存',placeOnBoard:'ボードに置く',helpBasicsTitle:'基本操作',helpStep1:'タスク一覧の「追加」で名前と大きさを決めます。「その他」では横と縦をそれぞれ1〜8マスで指定できます。スマホではボードの「タスクを追加」から「ボードに置く」を押すと、空きマスに直接配置できます。',helpStep2:'PCでは「配置」かドラッグでボードに置きます。スマホの「まとめて配置」では、選んだタスクがすべて収まるときだけ配置します。',helpStep3:'ボードは4×4、5×5、7×7、9×9から選ぶか、縦横をそれぞれ3〜16マスに指定できます。',helpStep4:'緑の実線は置ける場所、赤い破線は置けない場所です。ほかのタスクと重なる場所や、ボードからはみ出す場所には置けません。',helpPrivacyTitle:'保存とプライバシー',helpPrivacyBody:'タスクや完了履歴はブラウザー内で処理し、サーバーには送信しません。',helpNotesTitle:'注意事項',helpNoteStorage:'サイトデータを消すと、自動保存したタスクも消えます。残したいときは「ボードとデータ」の「JSONを保存」を使ってください。',helpUrlBackup:'少量のデータならURLでもバックアップできます。内容は暗号化されず、URLを知る人は誰でも読めます。',helpNoteResize:'ボードを縮めても、収まらないタスクは未配置で一覧に残ります。',helpNoteDrag:'ボード上のタスクはドラッグで移動し、タップすると詳細が開きます。チェックを押すと完了履歴に移り、そこから一覧に戻せます。',helpMiniBoard:'対応ブラウザーでは「ミニボード」を常に手前に表示できます。空きがあればメモも表示します。ミニボードで直前の完了を取り消すと、ほかの編集を残して元の順番に戻ります。元の場所に置けないときは未配置になります。',helpOffline:'ダウンロードしたHTMLはオフラインでも開けます。',taskSingular:'件',tasksUnit:'件',cellSingular:'マス',cellsUnit:'マス',placed:'配置済み',unplaced:'未配置',place:'配置',unplace:'外す',complete:'完了',edit:'編集',delete:'削除',noTasksTitle:'タスクがありません',noTasksBody:'まずは「追加」から、やることと大きさを登録してください。',noMatchesTitle:'該当するタスクがありません',noMatchesBody:'検索語やフィルターを変更してください。',taskAdded:'タスクを追加しました',taskUpdated:'タスクを更新しました',taskDeleted:'タスクを削除しました',taskCompleted:'タスクを完了しました',taskRestored:'タスク一覧へ戻しました',undo:'元に戻す',undone:'元に戻しました',placedToast:'ボードに配置しました',unplacedToast:'ボードから外しました',cannotPlace:'ここには置けません',boardCleared:'すべてのタスクをボードから外しました',nothingToCompact:'配置済みタスクはありません',compacted:'ボードを詰め直しました',compactNoFit:'別の配置が見つからず、ボードはそのままです',compactUnchanged:'配置はそのままです',helpCompact:'「詰め直す」はボード上のタスクがすべて収まる場合だけ並べ替えます。直後の「元に戻す」で取り消せます。',boardResized:'ボードサイズを変更しました',tasksReturned:'件のタスクが未配置へ戻りました',backupSaved:'バックアップを保存しました',backupLoaded:'バックアップを復元しました',invalidBackup:'このバックアップは読み込めません',resetTitle:'すべてリセットしますか？',resetMessage:'タスク、完了履歴、配置、ボードサイズを初期状態へ戻し、サンプルデータも再作成します。この操作は元に戻せません。',resetConfirm:'リセット',resetDone:'サンプルデータを含む初期状態へ戻しました',deleteTitle:'タスクを削除しますか？',deleteMessage:'このタスクを一覧から削除します。',deleteConfirm:'削除',sizeTooLarge:'タスクの大きさがボードより大きいため未配置に戻しました',customSizeError:'ボードサイズは縦横とも3〜16で指定してください。',taskSizeError:'タスクサイズは縦横とも1〜8で指定してください。',boardAddNoFit:'この大きさでは置けません。サイズを小さくするか、キャンセルしてボードを整理・拡大してください。',confirmTitle:'確認',confirmAction:'実行する'},
+        en:{helpTitle:'How to use & notes',close:'Close',lead:'Size tasks to see what fits on the board.',localBadge:'Fully local processing',tasksTitle:'Task list',addTask:'Add',searchTasks:'Search tasks',searchPlaceholder:'Search',filterLabel:'Task filter',filterAll:'All',filterUnplaced:'Unplaced',filterPlaced:'Placed',filterImportant:'Important only',viewModeLabel:'View mode',viewCards:'Card view',viewRows:'Compact rows',viewCardsShort:'Cards',viewRowsShort:'Rows',historyTitle:'Completion history',clearHistory:'Clear all',clearHistoryTitle:'Clear all completion history?',clearHistoryMessage:'This permanently deletes every item in completion history. This cannot be undone.',historyCleared:'Completion history cleared',historyEmptyTitle:'No completed tasks yet',historyEmptyBody:'Complete a task from the board and it will appear here.',historyRestore:'Restore to tasks',completedAt:'Completed',boardTitle:'Capacity board',miniBoard:'Mini board',miniBoardClose:'Close mini board',miniBoardUnsupported:'Mini board is not available in this browser. Try a supported browser on an HTTPS page.',miniBoardFailed:'Could not open the mini board',saveBoardImage:'Save image',boardImageSaved:'Board image saved',boardImageFailed:'Could not create the board image',used:'used',compact:'Compact',clearBoard:'Remove all',cancel:'Cancel',boardAria:'Task capacity board',freeCells:'Free cells',largestSpace:'Largest free rectangle',unplacedCount:'Unplaced tasks',settingsTitle:'Board & data',boardSize:'Board size',boardRange:'3–16 cells per side',boardSizeHelp:'Tasks that no longer fit move back to Unplaced.',columns:'Columns',rows:'Rows',apply:'Apply',backupTitle:'Backup',urlBackupHelp:'The URL contains your full backup after #. It isn’t encrypted.',localUrlHelp:'It also includes the path to this file.',copyBackupUrl:'Copy URL',urlBackupCopied:'Compressed backup URL copied',urlBackupUnsupported:'Compressed URL backup is not supported in this browser',urlBackupTooLarge:'This backup makes the URL too long. Use a JSON backup instead',urlBackupCopyFailed:'Could not copy the backup URL',urlBackupRestoreTitle:'Restore URL backup?',jsonBackupRestoreTitle:'Restore JSON backup?',backupRestoreMessage:'This replaces your current data and cannot be undone.\n\nCurrent → After restore\nActive tasks: {tasks}\nCompletion history: {history}\nBoard (W×H): {board}',backupRestore:'Restore',backupStorageChanged:'Data changed in another tab. Reload and try again.',urlBackupInvalid:'Could not read the URL backup',outputFilename:'Filename',outputFilenameHint:'The .json extension is added automatically',export:'Save JSON',import:'Restore JSON',resetHelp:'Deletes your tasks and history and restores the sample board.',clearSample:'Clear sample data',sampleBannerTitle:'Sample tasks are active',sampleBannerBody:'Once you know the flow, remove only the built-in samples.',clearSampleTitle:'Clear sample data?',clearSampleMessage:'This removes only the built-in sample tasks and completion-history entries created from those samples. Tasks and history you added are kept.',sampleCleared:'Sample data cleared',resetAll:'Reset all',buildInfo:'About this app',appVersion:'Version',appLicense:'License',builtAt:'Built at',licenseTextTitle:'Full license text',boardUsage:'Tap for details · Drag to move · ✓ to complete',navTasks:'Tasks',navBoard:'Board',navHistory:'History',navSettings:'Settings',helpBackupValidation:'Check the counts and board size before choosing Restore. This replaces your current data. Invalid backups, duplicate IDs and oversized lists are rejected. Changes to your data or a new import cancel a pending restore.',helpReorder:'Drag the dotted handle to the right of a task name to reorder the list. On a phone, swipe the title or note to scroll.',helpTaskFilters:'Combine Important only with placement filters and a title or note search. This filters the list without changing task order, the board or backups.',helpDuplicate:'In the details of an active or completed task, choose Duplicate to reuse its title, note, size and importance. Save creates an unplaced copy and leaves the original intact.',helpTaskLimit:'Tasks and completion history each hold up to 500 entries. At the limit, save a JSON backup before removing entries.',duplicate:'Duplicate',historyLimitReached:'The limit is 500 history entries. Save a JSON backup and delete unneeded history before completing another task.',taskLimitReached:'The limit is 500 active tasks. Complete or delete an existing task before saving.',newTask:'Add task',editTask:'Edit task',taskName:'Task name',taskNamePlaceholder:'e.g. Update README',notePlaceholder:'Done criteria or extra context',taskSize:'Size',otherSize:'Other',note:'Note',details:'Details',viewNote:'View note',dragReorder:'Drag to reorder',historyDeleted:'Removed from completion history',miniUndo:'Undo',collapse:'Collapse',expand:'Expand',bulkPlaceStart:'Place multiple',bulkSelected:'selected',bulkPlaceButton:'Add to board',bulkPlaceButtonCount:'Add {count} to board',bulkNoSelection:'Select at least one task to place',bulkPlaced:'tasks placed on the board',bulkNoCapacity:'There are not enough free cells for the selected tasks',bulkNoShape:'There are enough free cells, but no suitable layout was found. Select fewer tasks or try Compact first',taskDetails:'Task details',elapsedDays:'Elapsed',dayUnit:'day',daysUnit:'days',noNote:'No note',important:'Important',importantHelp:'Important tasks use a different color on the board.',widthCells:'Width',heightCells:'Height',noteOptional:'Note (optional)',saveTask:'Save',placeOnBoard:'Place on board',helpBasicsTitle:'Basics',helpStep1:'Choose Add in the task list and set a title and size. Choose Other to set the width and height to 1–8 cells each. On mobile, choose Add task on the Board, then Place on board to put the task directly in free space.',helpStep2:'On desktop, choose Place or drag a task onto the board. On mobile, Place multiple adds the selected tasks only if they all fit.',helpStep3:'Choose a 4×4, 5×5, 7×7 or 9×9 board, or set rows and columns separately from 3 to 16.',helpStep4:'A solid green outline shows where a task fits. A dashed red outline means it would overlap another task or extend beyond the board.',helpPrivacyTitle:'Storage and privacy',helpPrivacyBody:'Tasks and completion history stay in this browser. The app does not send them to a server.',helpNotesTitle:'Notes',helpNoteStorage:'Clearing site data erases your autosaved tasks. Choose Save JSON in Board & data to keep a copy.',helpUrlBackup:'URL backups are for small data sets. They are not encrypted. Anyone with the URL can read the contents.',helpNoteResize:'When you shrink the board, tasks that no longer fit stay in the list as unplaced.',helpNoteDrag:'Drag a task to move it or tap it for details. The check mark moves it to Completion history, where you can restore it.',helpMiniBoard:'On supported browsers, Mini board stays on top and shows notes when space allows. Undo the last completion there to restore the original list position without losing later edits. If the original spot is taken, the task returns unplaced.',helpOffline:'You can open the downloaded HTML file offline.',taskSingular:'task',tasksUnit:'tasks',cellSingular:'cell',cellsUnit:'cells',placed:'Placed',unplaced:'Unplaced',place:'Place',unplace:'Remove',complete:'Complete',edit:'Edit',delete:'Delete',noTasksTitle:'No tasks yet',noTasksBody:'Use Add to create a task and choose its size.',noMatchesTitle:'No matching tasks',noMatchesBody:'Change the search text or filter.',taskAdded:'Task added',taskUpdated:'Task updated',taskDeleted:'Task deleted',taskCompleted:'Task completed',taskRestored:'Restored to task list',undo:'Undo',undone:'Restored',placedToast:'Placed on the board',unplacedToast:'Removed from board',cannotPlace:'It does not fit here',boardCleared:'Removed all tasks from the board',nothingToCompact:'There are no placed tasks',compacted:'Compacted the board',compactNoFit:'No other layout found. Board unchanged.',compactUnchanged:'Layout unchanged.',helpCompact:'Compact rearranges tasks only if everything on the board still fits. Choose Undo to restore the previous layout.',boardResized:'Board resized',tasksReturned:'tasks returned to the unplaced list',backupSaved:'Backup saved',backupLoaded:'Backup restored',invalidBackup:'This backup cannot be loaded',resetTitle:'Reset everything?',resetMessage:'This resets tasks, completion history, positions, and board settings, and recreates the built-in sample data. This cannot be undone.',resetConfirm:'Reset',resetDone:'Reset complete with sample data restored',deleteTitle:'Delete this task?',deleteMessage:'This removes the task from the list.',deleteConfirm:'Delete',sizeTooLarge:'The task is larger than the board and was returned to the unplaced list',customSizeError:'Board rows and columns must be between 3 and 16.',taskSizeError:'Task width and height must be between 1 and 8.',boardAddNoFit:'This task won’t fit. Try a smaller size, or cancel and rearrange or enlarge the board.',confirmTitle:'Confirm',confirmAction:'Continue'}
       };
 
       const $=selector=>document.querySelector(selector);
@@ -730,6 +771,11 @@
       let dragGrabOffsetRow=0;
       let dragGrabOffsetCol=0;
       let hoverCell=null;
+      let dragLift=null;
+      let mouseGrab=null;
+      // A detached canvas makes WebKit cancel the native drag. Preload an inline transparent 1px GIF instead.
+      const blankDragImage=new Image(1,1);
+      blankDragImage.src='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
       let miniBoardWindow=null;
       let lastMiniCompletedId=null;
       let lastMiniCompletedTask=null;
@@ -810,20 +856,264 @@
       function largestFreeRectangle(){const matrix=occupancy();const heights=Array(state.board.cols).fill(0);let best={area:0,w:0,h:0};for(let r=0;r<state.board.rows;r+=1){for(let c=0;c<state.board.cols;c+=1)heights[c]=matrix[r][c]?0:heights[c]+1;const stack=[];for(let c=0;c<=state.board.cols;c+=1){const current=c===state.board.cols?0:heights[c];let start=c;while(stack.length&&stack[stack.length-1].height>current){const item=stack.pop();const w=c-item.index;const rectArea=item.height*w;if(rectArea>best.area)best={area:rectArea,w,h:item.height};start=item.index;}if(!stack.length||stack[stack.length-1].height<current)stack.push({index:start,height:current});}}return best;}
       function findFirstFit(task,matrix){for(let r=0;r<=state.board.rows-task.h;r+=1){for(let c=0;c<=state.board.cols-task.w;c+=1){let ok=true;for(let rr=r;rr<r+task.h&&ok;rr+=1)for(let cc=c;cc<c+task.w;cc+=1)if(matrix[rr][cc]){ok=false;break;}if(ok)return{row:r,col:c};}}return null;}
 
-      function clearDragDecorations(){$$('.task-card').forEach(card=>card.classList.remove('reorder-before','reorder-after','dragging'));$$('.history-item').forEach(item=>item.classList.remove('dragging'));$$('.board-task').forEach(item=>item.classList.remove('dragging'));$('#taskList')?.classList.remove('is-drop-target');$('#historyList')?.classList.remove('is-drop-target');document.body.classList.remove('is-dragging-task');clearPreview();}
-      function resetDragState(){if(touchBoardDrag?.captureTarget&&touchBoardDrag.pointerId!=null){try{touchBoardDrag.captureTarget.releasePointerCapture?.(touchBoardDrag.pointerId);}catch{}}touchBoardDrag=null;draggedTaskId=null;draggedHistoryId=null;dragOrigin=null;dragGrabOffsetRow=0;dragGrabOffsetCol=0;hoverCell=null;clearDragDecorations();}
+      // Use the original press, not the point where the drag threshold was crossed.
+      function beginDragLift(element,event){
+        const rect=element.getBoundingClientRect();
+        const point=event.dataTransfer&&mouseGrab?.element===element?mouseGrab:event;
+        if(event.dataTransfer){
+          event.dataTransfer.effectAllowed='move';
+          // The app owns the drag state. Never paste internal IDs into text fields.
+          event.dataTransfer.setData('application/x-task-packing','move');
+          // Keep native cross-panel drops, but never show a second, OS-drawn tile.
+          event.dataTransfer.setDragImage(blankDragImage,0,0);
+        }
+        const lift=dragOrigin==='board'?element.cloneNode(true):createListLift(element);
+        lift.classList.add('drag-lift');
+        lift.inert=true;
+        lift.setAttribute('aria-hidden','true');
+        lift.removeAttribute('tabindex');
+        lift.removeAttribute('draggable');
+        lift.removeAttribute('data-task-id');
+        lift.removeAttribute('data-history-id');
+        lift.style.width=rect.width+'px';
+        lift.style.height=rect.height+'px';
+        dragLift={lift,source:element,generation:backupRestoreGeneration,offsetX:point.clientX-rect.left,offsetY:point.clientY-rect.top};
+        lift.style.transformOrigin=`${dragLift.offsetX}px ${dragLift.offsetY}px`;
+        document.body.append(lift);
+        element.classList.add('dragging');
+        updateDragLift(event.clientX,event.clientY);
+        return point;
+      }
+      function updateDragLift(x,y){
+        if(!dragLift)return;
+        const {lift,offsetX,offsetY}=dragLift;
+        dragLift.x=x;
+        dragLift.y=y;
+        lift.style.translate=`${x-offsetX}px ${y-offsetY}px`;
+      }
+      function clearDragDecorations(){
+        clearListSort();
+        dragLift?.lift.remove();
+        dragLift=null;
+        mouseGrab=null;
+        $$('.dragging').forEach(item=>item.classList.remove('dragging'));
+        $('#taskList')?.classList.remove('is-drop-target');
+        $('#historyList')?.classList.remove('is-drop-target');
+        document.body.classList.remove('is-dragging-task');
+        clearPreview();
+      }
+      function resetDragState(){
+        const drag=touchBoardDrag;
+        touchBoardDrag=null;
+        if(drag)try{drag.captureTarget?.releasePointerCapture?.(drag.pointerId);}catch{}
+        endDrag();
+      }
+      function interruptDrag(){
+        if(touchBoardDrag||dragOrigin)resetDragState();
+        else clearListSort();
+      }
       function boardCellFromPoint(clientX,clientY){const cells=$$('#board .grid-cell');let nearest=null;let nearestDistance=Infinity;for(const cell of cells){const rect=cell.getBoundingClientRect();const row=Number(cell.dataset.row),col=Number(cell.dataset.col);if(clientX>=rect.left&&clientX<=rect.right&&clientY>=rect.top&&clientY<=rect.bottom)return{row,col};const dx=clientX<rect.left?rect.left-clientX:clientX>rect.right?clientX-rect.right:0;const dy=clientY<rect.top?rect.top-clientY:clientY>rect.bottom?clientY-rect.bottom:0;const distance=dx*dx+dy*dy;if(distance<nearestDistance){nearestDistance=distance;nearest={row,col};}}return nearestDistance<=36?nearest:null;}
-      function boardDropPosition(id,clientX,clientY){const task=getTask(id);if(!task)return null;const cell=boardCellFromPoint(clientX,clientY);if(!cell)return null;const row=cell.row-(dragOrigin==='board'?dragGrabOffsetRow:0);const col=cell.col-(dragOrigin==='board'?dragGrabOffsetCol:0);return{row,col};}
-      function beginTaskDrag(id,origin,element,event){draggedTaskId=id;draggedHistoryId=null;dragOrigin=origin;dragGrabOffsetRow=0;dragGrabOffsetCol=0;if(origin==='board'){const task=getTask(id),cell=event?boardCellFromPoint(event.clientX,event.clientY):null;if(task&&cell&&isPlaced(task)){dragGrabOffsetRow=Math.min(task.h-1,Math.max(0,cell.row-task.row));dragGrabOffsetCol=Math.min(task.w-1,Math.max(0,cell.col-task.col));}}document.body.classList.add('is-dragging-task');element?.classList.add('dragging');if(event?.dataTransfer){event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',id);}}
-      function beginHistoryDrag(id,element,event){draggedTaskId=null;draggedHistoryId=id;dragOrigin='history';dragGrabOffsetRow=0;dragGrabOffsetCol=0;element?.classList.add('dragging');if(event?.dataTransfer){event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',id);}}
+      function boardDropPosition(id,clientX,clientY){const task=getTask(id);if(!task||!document.elementFromPoint(clientX,clientY)?.closest('.board-wrap'))return null;const cell=boardCellFromPoint(clientX,clientY);if(!cell)return null;const row=cell.row-(dragOrigin==='board'?dragGrabOffsetRow:0);const col=cell.col-(dragOrigin==='board'?dragGrabOffsetCol:0);return{row,col};}
+      function beginTaskDrag(id,origin,element,event){
+        draggedTaskId=id;draggedHistoryId=null;dragOrigin=origin;dragGrabOffsetRow=0;dragGrabOffsetCol=0;
+        document.body.classList.add('is-dragging-task');
+        const point=beginDragLift(element,event);
+        if(origin==='board'){
+          const task=getTask(id),cell=boardCellFromPoint(point.clientX,point.clientY);
+          if(task&&cell&&isPlaced(task)){
+            dragGrabOffsetRow=Math.min(task.h-1,Math.max(0,cell.row-task.row));
+            dragGrabOffsetCol=Math.min(task.w-1,Math.max(0,cell.col-task.col));
+          }
+        }
+      }
+      function beginHistoryDrag(id,element,event){
+        draggedTaskId=null;draggedHistoryId=id;dragOrigin='history';dragGrabOffsetRow=0;dragGrabOffsetCol=0;
+        beginDragLift(element,event);
+      }
       function endDrag(){const wasBoard=dragOrigin==='board';draggedTaskId=null;draggedHistoryId=null;dragOrigin=null;dragGrabOffsetRow=0;dragGrabOffsetCol=0;if(wasBoard)lastBoardDragEndedAt=Date.now();clearDragDecorations();}
       function pointInsideElement(element,event,pad=0){if(!element||!Number.isFinite(event?.clientX)||!Number.isFinite(event?.clientY))return true;const rect=element.getBoundingClientRect();return event.clientX>=rect.left-pad&&event.clientX<=rect.right+pad&&event.clientY>=rect.top-pad&&event.clientY<=rect.bottom+pad;}
-      function startTouchBoardDrag(task,element,event){if(event.pointerType==='mouse')return;if(touchBoardDrag&&touchBoardDrag.pointerId!==event.pointerId)resetDragState();if(touchBoardDrag)return;dragGrabOffsetRow=0;dragGrabOffsetCol=0;const cell=boardCellFromPoint(event.clientX,event.clientY);touchBoardDrag={id:task.id,element,captureTarget:element,pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,lastX:event.clientX,lastY:event.clientY,dragging:false};if(cell&&isPlaced(task)){dragGrabOffsetRow=Math.min(task.h-1,Math.max(0,cell.row-task.row));dragGrabOffsetCol=Math.min(task.w-1,Math.max(0,cell.col-task.col));}try{element.setPointerCapture?.(event.pointerId);}catch{}}
-      function moveTouchBoardDrag(event){const drag=touchBoardDrag;if(!drag||drag.pointerId!==event.pointerId)return;drag.lastX=event.clientX;drag.lastY=event.clientY;const distance=Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY);if(!drag.dragging&&distance>=8){drag.dragging=true;draggedTaskId=drag.id;draggedHistoryId=null;dragOrigin='board';document.body.classList.add('is-dragging-task');drag.element.classList.add('dragging');}if(!drag.dragging)return;event.preventDefault();const position=boardDropPosition(drag.id,event.clientX,event.clientY);if(position)previewPlacement(drag.id,position.row,position.col);else clearPreview();}
-      function finishTouchBoardDrag(event,cancelled=false){const drag=touchBoardDrag;if(!drag||drag.pointerId!==event.pointerId)return;touchBoardDrag=null;try{drag.captureTarget?.releasePointerCapture?.(event.pointerId);}catch{}if(!drag.dragging){if(!cancelled){event.preventDefault();lastBoardDragEndedAt=Date.now();openTaskDetail(drag.id);}return;}event.preventDefault();const x=Number.isFinite(event.clientX)?event.clientX:drag.lastX;const y=Number.isFinite(event.clientY)?event.clientY:drag.lastY;const position=cancelled?null:boardDropPosition(drag.id,x,y);if(position){if(!placeTask(drag.id,position.row,position.col,{toast:false}))showToast(t('cannotPlace'));}else if(!cancelled)showToast(t('cannotPlace'));lastBoardDragEndedAt=Date.now();endDrag();}
+      function startTouchBoardDrag(task,element,event){
+        if(event.pointerType==='mouse'||dragOrigin||touchBoardDrag||event.isPrimary===false)return;
+        touchBoardDrag={id:task.id,element,captureTarget:element,pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,lastX:event.clientX,lastY:event.clientY,dragging:false};
+        try{element.setPointerCapture?.(event.pointerId);}catch{}
+      }
+      function moveTouchBoardDrag(event){
+        const drag=touchBoardDrag;
+        if(!drag||drag.pointerId!==event.pointerId)return;
+        drag.lastX=event.clientX;drag.lastY=event.clientY;
+        if(!drag.dragging){
+          if(Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<8)return;
+          drag.dragging=true;
+          beginTaskDrag(drag.id,'board',drag.element,{clientX:drag.startX,clientY:drag.startY});
+        }
+        event.preventDefault();
+        updateDragLift(event.clientX,event.clientY);
+        previewBoardPoint(event.clientX,event.clientY);
+      }
+      function finishTouchBoardDrag(event,cancelled=false){
+        const drag=touchBoardDrag;
+        if(!drag||drag.pointerId!==event.pointerId)return;
+        touchBoardDrag=null;
+        try{drag.captureTarget?.releasePointerCapture?.(event.pointerId);}catch{}
+        if(cancelled||!drag.element.isConnected){endDrag();return;}
+        event.preventDefault();
+        if(!drag.dragging){lastBoardDragEndedAt=Date.now();openTaskDetail(drag.id);return;}
+        dropOnBoard(event.clientX??drag.lastX,event.clientY??drag.lastY);
+      }
       function touchEventPoint(event,touch){return{pointerId:touch.identifier,pointerType:'touch',clientX:touch.clientX,clientY:touch.clientY,preventDefault:()=>event.preventDefault()};}
       function reorderTask(sourceId,targetId,position='before'){if(sourceId===targetId)return;const sourceIndex=state.tasks.findIndex(task=>task.id===sourceId);const targetIndex=state.tasks.findIndex(task=>task.id===targetId);if(sourceIndex<0||targetIndex<0)return;const [task]=state.tasks.splice(sourceIndex,1);let insertAt=state.tasks.findIndex(item=>item.id===targetId);if(insertAt<0)insertAt=state.tasks.length;if(position==='after')insertAt+=1;state.tasks.splice(insertAt,0,task);saveState();renderTaskList();}
       function moveTaskToEnd(id){const index=state.tasks.findIndex(task=>task.id===id);if(index<0||index===state.tasks.length-1)return;const [task]=state.tasks.splice(index,1);state.tasks.push(task);saveState();renderTaskList();}
+      let listSort=null,gripDrag=null,blockNativeListDrag=false;
+      function createListLift(element){
+        const copy=element.cloneNode(true);
+        copy.classList.remove('dragging');
+        copy.draggable=false;
+        delete copy.dataset.taskId;
+        delete copy.dataset.historyId;
+        if(element.classList.contains('history-item'))return copy;
+        const wrapper=document.createElement('div');
+        wrapper.className='task-list'+(element.parentElement.classList.contains('is-row-view')?' is-row-view':'');
+        wrapper.append(copy);
+        return wrapper;
+      }
+      function clearListSort(){
+        const grip=gripDrag,drag=listSort;
+        gripDrag=null;
+        listSort=null;
+        if(grip?.handle.hasPointerCapture?.(grip.pointerId))grip.handle.releasePointerCapture(grip.pointerId);
+        if(!drag)return;
+        cancelAnimationFrame(drag.frame);
+        drag.list.classList.remove('is-sorting');
+        for(const item of drag.items)item.card.style.removeProperty('transform');
+      }
+      function startListDrag(card,event){
+        if(event.dataTransfer&&(blockNativeListDrag||gripDrag||event.sourceCapabilities?.firesTouchEvents||event.target.closest('button'))){
+          event.preventDefault();
+          return;
+        }
+        if(card?.dataset.historyId){beginHistoryDrag(card.dataset.historyId,card,event);return;}
+        if(bulkMode||!card?.isConnected){event.preventDefault();return;}
+        const list=card.parentElement,top=list.getBoundingClientRect().top-list.scrollTop;
+        // Measure once in list coordinates; hit testing animated rows makes them jump back under a stationary cursor.
+        const items=Array.from(list.children,node=>{
+          const box=node.getBoundingClientRect();
+          return {card:node,top:box.top-top,height:box.height,middle:box.top-top+box.height/2};
+        });
+        const origin=items.findIndex(item=>item.card===card);
+        listSort={list,items,origin,source:items[origin],others:items.filter(item=>item.card!==card),slot:origin,frame:0};
+        beginTaskDrag(card.dataset.taskId,'list',card,event);
+        list.classList.add('is-sorting');
+      }
+      function showListSlot(drag,slot){
+        const {source,others,origin}=drag;
+        if(slot===drag.slot)return;
+        // A crossed neighbor moves exactly one source height, even for mixed one- and two-line titles.
+        for(let i=Math.min(slot,drag.slot);i<Math.max(slot,drag.slot);i++){
+          const offset=i<origin&&i>=slot?source.height:i>=origin&&i<slot?-source.height:0;
+          others[i].card.style.transform=offset?'translateY('+offset+'px)':'';
+        }
+        const top=slot===origin?source.top:slot<origin?others[slot].top:others[slot-1].top+others[slot-1].height-source.height;
+        source.card.style.transform=slot===origin?'':'translateY('+(top-source.top)+'px)';
+        drag.slot=slot;
+      }
+      function leaveListSort(){
+        if(!listSort)return;
+        cancelAnimationFrame(listSort.frame);
+        listSort.frame=0;
+        showListSlot(listSort,listSort.origin);
+      }
+      function previewListSort(x,y,scroll=true){
+        const drag=listSort;
+        if(!drag)return;
+        const {list,others}=drag;
+        drag.x=x;drag.y=y;
+        const rect=list.getBoundingClientRect();
+        const cursor=y-rect.top+list.scrollTop;
+        const next=others.findIndex(item=>item.middle>cursor);
+        showListSlot(drag,next<0?others.length:next);
+        if(!scroll||drag.frame)return;
+        const header=$('.app-header').getBoundingClientRect(),bar=$('.mobile-bottom-bar').getBoundingClientRect();
+        const top=Math.max(rect.top,header.bottom),bottom=Math.min(rect.bottom,bar.height?bar.top:innerHeight);
+        const edge=Math.min(54,(bottom-top)/4);
+        if(edge<=0||y<top||y>bottom)return;
+        const depth=y<top+edge?(y-top-edge)/edge:y>bottom-edge?(y-bottom+edge)/edge:0;
+        if(!depth)return;
+        drag.frame=requestAnimationFrame(()=>{
+          drag.frame=0;
+          if(drag!==listSort||!list.contains(document.elementFromPoint(drag.x,drag.y)))return;
+          if(drag.y!==y){previewListSort(drag.x,drag.y);return;}
+          const before=list.scrollTop,windowY=scrollY;
+          const delta=Math.sign(depth)*Math.ceil(2+12*depth*depth);
+          list.scrollTop+=delta;
+          if(list.scrollTop===before&&(delta<0?rect.top<top:rect.bottom>bottom))window.scrollBy({top:delta,behavior:'instant'});
+          if(list.scrollTop!==before||scrollY!==windowY)previewListSort(drag.x,drag.y);
+        });
+      }
+      function finishListDrop(){
+        const drag=dragLift;
+        endDrag();
+        return drag?.source.isConnected&&isBackupCurrent(drag.generation);
+      }
+      function dropListSort(event){
+        const drag=listSort;
+        if(!drag)return;
+        previewListSort(event.clientX,event.clientY,false);
+        const {origin,slot,others,source}=drag;
+        if(slot===origin){endDrag();return;}
+        if(!finishListDrop())return;
+        // Move one ID relative to a visible neighbor. Hidden tasks after the final match stay after it.
+        const movingDown=slot>origin;
+        const neighbor=others[movingDown?slot-1:slot].card;
+        if(movingDown&&neighbor.dataset.taskId===state.tasks.at(-1)?.id)moveTaskToEnd(source.card.dataset.taskId);
+        else reorderTask(source.card.dataset.taskId,neighbor.dataset.taskId,movingDown?'after':'before');
+      }
+      function startGripDrag(event){
+        if(gripDrag&&gripDrag.pointerId!==event.pointerId)resetDragState();
+        blockNativeListDrag=event.pointerType!=='mouse'||Boolean(event.target.closest('button'));
+        if(event.pointerType==='mouse'||!event.isPrimary||event.button!==0||bulkMode)return;
+        const handle=event.target.closest('#taskList .drag-handle');
+        if(!handle)return;
+        event.preventDefault();
+        gripDrag={handle,pointerId:event.pointerId,start:event};
+        handle.setPointerCapture?.(event.pointerId);
+      }
+      function moveGripDrag(event){
+        const grip=gripDrag;
+        if(!grip||grip.pointerId!==event.pointerId)return;
+        event.preventDefault();
+        const x=event.clientX,y=event.clientY;
+        if(!listSort){
+          if(Math.hypot(x-grip.start.clientX,y-grip.start.clientY)<6)return;
+          startListDrag(grip.handle.closest('.task-card'),grip.start);
+          if(!listSort){clearListSort();return;}
+        }
+        updateDragLift(x,y);
+        if(listSort.list.contains(document.elementFromPoint(x,y)))previewListSort(x,y);
+        else leaveListSort();
+      }
+      function finishGripDrag(event,cancelled=false){
+        if(gripDrag?.pointerId!==event.pointerId)return;
+        if(!listSort){clearListSort();return;}
+        if(cancelled){endDrag();return;}
+        event.preventDefault();
+        const hit=document.elementFromPoint(event.clientX,event.clientY);
+        if(listSort.list.contains(hit))dropListSort(event);
+        else endDrag();
+      }
+      // Only the grip claims touch. Swipes on the title or note continue scrolling the page.
+      document.addEventListener('pointerdown',startGripDrag,true);
+      document.addEventListener('pointermove',moveGripDrag,{passive:false});
+      document.addEventListener('pointerup',e=>finishGripDrag(e));
+      document.addEventListener('pointercancel',e=>finishGripDrag(e,true));
+      document.addEventListener('lostpointercapture',e=>finishGripDrag(e,true));
+      $('#taskList').addEventListener('contextmenu',e=>{if(gripDrag)e.preventDefault();});
+      // A wheel, trackpad or browser-native drag scroll can move the list without another pointer event.
+      document.addEventListener('scroll',()=>{
+        if(!listSort||!dragLift)return;
+        const {x,y}=dragLift;
+        if(listSort.list.contains(document.elementFromPoint(x,y)))previewListSort(x,y,false);
+        else leaveListSort();
+      },true);
       function getDetailTask(){if(!detailTaskId)return null;return detailSource==='history'?state.history.find(item=>item.id===detailTaskId)||null:getTask(detailTaskId);}
       function openTaskDetail(id,source='task'){const task=source==='history'?state.history.find(item=>item.id===id):getTask(id);if(!task)return;detailTaskId=id;detailSource=source;renderTaskDetail();const dialog=$('#taskDetailDialog');detailOpenedAt=Date.now();if(!dialog.open)dialog.showModal();}
       function closeTaskDetail(){detailTaskId=null;detailSource='task';const dialog=$('#taskDetailDialog');if(dialog?.open)dialog.close();}
@@ -838,6 +1128,7 @@
       function renderTaskList(){
         renderTaskFilters();
         const list=$('#taskList');
+        if(list.classList.contains('is-sorting'))resetDragState();
         const query=$('#taskSearch').value.trim().toLocaleLowerCase(language);
         const mobile=window.matchMedia('(max-width:600px)').matches;
         list.classList.toggle('is-row-view',taskViewMode==='row');
@@ -860,15 +1151,33 @@
           const actions=bulkMode?'':`<div class="task-actions"><button class="task-link primary" type="button" data-action="${isPlaced(task)?'unplace':'place'}" aria-label="${escapeHtml(isPlaced(task)?t('unplace'):t('place'))}" title="${escapeHtml(isPlaced(task)?t('unplace'):t('place'))}">${isPlaced(task)?unplaceIcon:placeIcon}<span>${escapeHtml(isPlaced(task)?t('unplace'):t('place'))}</span></button><button class="task-link" type="button" data-action="details" aria-label="${escapeHtml(t('details'))}" title="${escapeHtml(t('details'))}">${detailIcon}<span>${escapeHtml(t('details'))}</span></button><button class="task-link complete" type="button" data-action="complete" aria-label="${escapeHtml(t('complete'))}" title="${escapeHtml(t('complete'))}">${completeIcon}<span>${escapeHtml(t('complete'))}</span></button><button class="task-link" type="button" data-action="edit" aria-label="${escapeHtml(t('edit'))}" title="${escapeHtml(t('edit'))}">${editIcon}<span>${escapeHtml(t('edit'))}</span></button><button class="task-link danger" type="button" data-action="delete" aria-label="${escapeHtml(t('delete'))}" title="${escapeHtml(t('delete'))}">${deleteIcon}<span>${escapeHtml(t('delete'))}</span></button></div>`;
           card.innerHTML=`<div class="task-card-head">${bulkCheck}<span class="drag-handle" aria-hidden="true" title="${escapeHtml(t('dragReorder'))}"><svg viewBox="0 0 12 20" fill="currentColor"><circle cx="3" cy="4" r="1.2"/><circle cx="9" cy="4" r="1.2"/><circle cx="3" cy="10" r="1.2"/><circle cx="9" cy="10" r="1.2"/><circle cx="3" cy="16" r="1.2"/><circle cx="9" cy="16" r="1.2"/></svg></span><div class="task-card-main"><h3 class="task-title">${escapeHtml(task.title)}</h3><div class="task-meta"><span class="badge size-badge"><span class="size-glyph" style="--gw:${task.w};--gh:${task.h}" aria-hidden="true">${glyphCells}</span>${task.w} × ${task.h}<span class="task-area">&nbsp;· ${area(task)} ${escapeHtml(t(area(task)===1?'cellSingular':'cellsUnit'))}</span></span>${task.important?`<span class="badge important" title="${escapeHtml(t('important'))}"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14V2h10l-2 3.5L13 9H3"/></svg>${escapeHtml(t('important'))}</span>`:''}<span class="badge status-badge ${isPlaced(task)?'placed':''}" title="${escapeHtml(isPlaced(task)?t('placed'):t('unplaced'))}">${escapeHtml(isPlaced(task)?t('placed'):t('unplaced'))}</span></div><p class="task-note${task.note?'':' is-empty'}">${task.note?escapeHtml(task.note):'—'}</p></div></div>${actions}`;
           card.addEventListener('click',e=>{const action=e.target.closest('[data-action]')?.dataset.action;if(action){e.stopPropagation();if(action==='bulk-toggle'){toggleBulkTask(task.id);return;}handleTaskAction(task.id,action);return;}if(bulkMode&&mobile&&!isPlaced(task))toggleBulkTask(task.id);});
-          if(card.draggable){card.addEventListener('dragstart',e=>beginTaskDrag(task.id,'list',card,e));card.addEventListener('dragend',endDrag);card.addEventListener('dragover',e=>{if(dragOrigin!=='list'||!draggedTaskId||draggedTaskId===task.id)return;e.preventDefault();e.stopPropagation();const rect=card.getBoundingClientRect();const position=e.clientY<rect.top+rect.height/2?'before':'after';card.classList.toggle('reorder-before',position==='before');card.classList.toggle('reorder-after',position==='after');e.dataTransfer.dropEffect='move';});card.addEventListener('dragleave',()=>card.classList.remove('reorder-before','reorder-after'));card.addEventListener('drop',e=>{if(dragOrigin!=='list'||!draggedTaskId||draggedTaskId===task.id)return;e.preventDefault();e.stopPropagation();const rect=card.getBoundingClientRect();reorderTask(draggedTaskId,task.id,e.clientY<rect.top+rect.height/2?'before':'after');endDrag();});}
+          if(card.draggable){card.addEventListener('dragstart',e=>startListDrag(card,e));card.addEventListener('dragend',endDrag);}
           list.append(card);
         }
-        list.ondragover=e=>{if(bulkMode)return;const crossList=Boolean(draggedHistoryId||(draggedTaskId&&dragOrigin==='board'));const reorderTail=Boolean(draggedTaskId&&dragOrigin==='list'&&!e.target.closest('.task-card'));if(crossList||reorderTail){e.preventDefault();list.classList.toggle('is-drop-target',crossList);e.dataTransfer.dropEffect='move';}};
-        list.ondragleave=e=>{if(!list.contains(e.relatedTarget))list.classList.remove('is-drop-target');};
-        list.ondrop=e=>{if(bulkMode)return;if(e.target.closest('.task-card')&&dragOrigin==='list')return;e.preventDefault();list.classList.remove('is-drop-target');if(draggedHistoryId)restoreCompletedTask(draggedHistoryId);else if(draggedTaskId&&dragOrigin==='board')unplaceTask(draggedTaskId);else if(draggedTaskId&&dragOrigin==='list')moveTaskToEnd(draggedTaskId);endDrag();};
+        list.ondragenter=list.ondragover=e=>{
+          if(bulkMode||(!draggedHistoryId&&!draggedTaskId))return;
+          e.preventDefault();
+          if(e.dataTransfer)e.dataTransfer.dropEffect='move';
+          if(dragOrigin==='list')previewListSort(e.clientX,e.clientY);
+          else list.classList.add('is-drop-target');
+        };
+        list.ondragleave=e=>{
+          if(list.contains(e.relatedTarget)||list.contains(document.elementFromPoint(e.clientX,e.clientY)))return;
+          list.classList.remove('is-drop-target');
+          leaveListSort();
+        };
+        list.ondrop=e=>{
+          if(bulkMode||(!draggedHistoryId&&!draggedTaskId))return;
+          e.preventDefault();
+          if(dragOrigin==='list'){dropListSort(e);return;}
+          const taskId=draggedTaskId,historyId=draggedHistoryId;
+          if(!finishListDrop())return;
+          if(historyId)restoreCompletedTask(historyId);
+          else if(taskId)unplaceTask(taskId);
+        };
         renderBulkControls();
       }
-      function renderHistory(){const list=$('#historyList');$('#historyCountLabel').textContent=`${state.history.length} ${t(state.history.length===1?'taskSingular':'tasksUnit')}`;const clearButton=$('#clearHistoryButton');clearButton.disabled=!state.history.length;clearButton.hidden=!state.history.length;list.replaceChildren();if(!state.history.length){const empty=document.createElement('div');empty.className='empty-state history-empty';empty.innerHTML=`<div><strong>${escapeHtml(t('historyEmptyTitle'))}</strong><span>${escapeHtml(t('historyEmptyBody'))}</span></div>`;list.append(empty);}else for(const task of [...state.history].sort((a,b)=>b.completedAt-a.completedAt)){const item=document.createElement('article');item.className='history-item';item.draggable=true;item.dataset.historyId=task.id;const when=new Date(task.completedAt).toLocaleString(language==='ja'?'ja-JP':'en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});item.innerHTML=`<div class="history-item-head"><div class="history-item-main"><h3 class="history-item-title">${escapeHtml(task.title)}</h3><div class="history-item-meta">${task.important?`${escapeHtml(t('important'))} · `:''}${escapeHtml(t('completedAt'))}: ${escapeHtml(when)} · ${task.w}×${task.h}</div></div><div class="history-actions"><button class="task-link history-detail" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg><span>${escapeHtml(t('details'))}</span></button><button class="task-link primary history-restore" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8v5h5"/><path d="M5.5 12a7 7 0 1 0 2-5"/></svg><span>${escapeHtml(t('historyRestore'))}</span></button><button class="history-delete" type="button" aria-label="${escapeHtml(t('delete'))}" title="${escapeHtml(t('delete'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg></button></div></div>`;item.querySelector('.history-detail').addEventListener('click',()=>openTaskDetail(task.id,'history'));item.querySelector('.history-restore').addEventListener('click',()=>restoreCompletedTask(task.id));item.querySelector('.history-delete').addEventListener('click',()=>deleteHistoryItem(task.id));item.addEventListener('dragstart',e=>beginHistoryDrag(task.id,item,e));item.addEventListener('dragend',endDrag);list.append(item);}list.ondragover=e=>{if(draggedTaskId){e.preventDefault();list.classList.add('is-drop-target');e.dataTransfer.dropEffect='move';}};list.ondragleave=e=>{if(!list.contains(e.relatedTarget))list.classList.remove('is-drop-target');};list.ondrop=e=>{if(!draggedTaskId)return;e.preventDefault();list.classList.remove('is-drop-target');const id=draggedTaskId;endDrag();completeTask(id);};}
+      function renderHistory(){const list=$('#historyList');$('#historyCountLabel').textContent=`${state.history.length} ${t(state.history.length===1?'taskSingular':'tasksUnit')}`;const clearButton=$('#clearHistoryButton');clearButton.disabled=!state.history.length;clearButton.hidden=!state.history.length;list.replaceChildren();if(!state.history.length){const empty=document.createElement('div');empty.className='empty-state history-empty';empty.innerHTML=`<div><strong>${escapeHtml(t('historyEmptyTitle'))}</strong><span>${escapeHtml(t('historyEmptyBody'))}</span></div>`;list.append(empty);}else for(const task of [...state.history].sort((a,b)=>b.completedAt-a.completedAt)){const item=document.createElement('article');item.className='history-item';item.draggable=true;item.dataset.historyId=task.id;const when=new Date(task.completedAt).toLocaleString(language==='ja'?'ja-JP':'en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});item.innerHTML=`<div class="history-item-head"><div class="history-item-main"><h3 class="history-item-title">${escapeHtml(task.title)}</h3><div class="history-item-meta">${task.important?`${escapeHtml(t('important'))} · `:''}${escapeHtml(t('completedAt'))}: ${escapeHtml(when)} · ${task.w}×${task.h}</div></div><div class="history-actions"><button class="task-link history-detail" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg><span>${escapeHtml(t('details'))}</span></button><button class="task-link primary history-restore" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8v5h5"/><path d="M5.5 12a7 7 0 1 0 2-5"/></svg><span>${escapeHtml(t('historyRestore'))}</span></button><button class="history-delete" type="button" aria-label="${escapeHtml(t('delete'))}" title="${escapeHtml(t('delete'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg></button></div></div>`;item.querySelector('.history-detail').addEventListener('click',()=>openTaskDetail(task.id,'history'));item.querySelector('.history-restore').addEventListener('click',()=>restoreCompletedTask(task.id));item.querySelector('.history-delete').addEventListener('click',()=>deleteHistoryItem(task.id));item.addEventListener('dragstart',e=>startListDrag(item,e));item.addEventListener('dragend',endDrag);list.append(item);}list.ondragenter=list.ondragover=e=>{if(draggedTaskId){e.preventDefault();list.classList.add('is-drop-target');e.dataTransfer.dropEffect='move';}};list.ondragleave=e=>{if(!list.contains(e.relatedTarget)&&!list.contains(document.elementFromPoint(e.clientX,e.clientY)))list.classList.remove('is-drop-target');};list.ondrop=e=>{if(!draggedTaskId)return;e.preventDefault();list.classList.remove('is-drop-target');const id=draggedTaskId;if(finishListDrop())completeTask(id);};}
       function renderBoard(){
         const board=$('#board');board.style.setProperty('--cols',state.board.cols);board.style.setProperty('--rows',state.board.rows);board.replaceChildren();
         for(let r=0;r<state.board.rows;r+=1)for(let c=0;c<state.board.cols;c+=1){const cell=document.createElement('div');cell.className='grid-cell';cell.dataset.row=r;cell.dataset.col=c;cell.style.gridRow=String(r+1);cell.style.gridColumn=String(c+1);cell.setAttribute('role','gridcell');cell.setAttribute('aria-label',`${r+1}, ${c+1}`);board.append(cell);}
@@ -881,17 +1190,78 @@
           block.addEventListener('keydown',e=>{if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openTaskDetail(task.id);}});
           block.addEventListener('dragstart',e=>{if(touchBoardDrag?.id===task.id||e.sourceCapabilities?.firesTouchEvents){e.preventDefault();return;}beginTaskDrag(task.id,'board',block,e);});
           block.addEventListener('dragend',endDrag);
-          if(window.PointerEvent){block.addEventListener('pointerdown',e=>{if(e.target?.closest?.('.board-task-complete'))return;startTouchBoardDrag(task,block,e);});block.addEventListener('lostpointercapture',e=>{if(touchBoardDrag?.pointerId===e.pointerId)touchBoardDrag.captureTarget=null;});}else{block.addEventListener('touchstart',e=>{if(e.target?.closest?.('.board-task-complete'))return;const touch=e.changedTouches?.[0];if(touch)startTouchBoardDrag(task,block,touchEventPoint(e,touch));},{passive:false});}board.append(block);
+          if(window.PointerEvent){block.addEventListener('pointerdown',e=>{if(e.target?.closest?.('.board-task-complete'))return;startTouchBoardDrag(task,block,e);});block.addEventListener('lostpointercapture',e=>{if(touchBoardDrag?.pointerId===e.pointerId)resetDragState();});}else{block.addEventListener('touchstart',e=>{if(e.target?.closest?.('.board-task-complete'))return;const touch=e.changedTouches?.[0];if(touch)startTouchBoardDrag(task,block,touchEventPoint(e,touch));},{passive:false});}board.append(block);
         }
-        board.ondragover=e=>{if(!draggedTaskId||draggedHistoryId)return;const position=boardDropPosition(draggedTaskId,e.clientX,e.clientY);if(!position)return;e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect='move';previewPlacement(draggedTaskId,position.row,position.col);};
-        board.ondragleave=e=>{if(!board.contains(e.relatedTarget))clearPreview();};
-        board.ondrop=e=>{if(!draggedTaskId||draggedHistoryId)return;const id=draggedTaskId;const position=boardDropPosition(id,e.clientX,e.clientY);e.preventDefault();e.stopPropagation();if(position){if(!placeTask(id,position.row,position.col,{toast:dragOrigin!=='board'}))showToast(t('cannotPlace'));}else showToast(t('cannotPlace'));endDrag();};
+        board.ondragenter=board.ondragover=e=>{
+          if(!draggedTaskId||draggedHistoryId)return;
+          e.preventDefault();
+          if(e.dataTransfer)e.dataTransfer.dropEffect='move';
+          previewBoardPoint(e.clientX,e.clientY);
+        };
+        board.ondragleave=e=>{
+          if(!board.contains(e.relatedTarget||document.elementFromPoint(e.clientX,e.clientY)))clearPreview();
+        };
+        board.ondrop=e=>{
+          if(!draggedTaskId||draggedHistoryId)return;
+          e.preventDefault();e.stopPropagation();
+          dropOnBoard(e.clientX,e.clientY);
+        };
         const used=state.tasks.filter(isPlaced).reduce((sum,task)=>sum+area(task),0);const total=state.board.rows*state.board.cols;const percent=total?Math.round(used/total*100):0;$('#capacityFill').style.width=`${percent}%`;$('#capacityPercent').textContent=`${percent}%`;$('#capacityCells').textContent=`${used} / ${total}`;$('#boardSizeLabel').textContent=`${state.board.cols} × ${state.board.rows} · ${total} ${t('cellsUnit')}`;$('#freeCellsValue').textContent=String(total-used);const largest=largestFreeRectangle();$('#largestSpaceValue').textContent=largest.area?`${largest.w} × ${largest.h}`:'0 × 0';$('#unplacedValue').textContent=String(state.tasks.filter(task=>!isPlaced(task)).length);
       }
       function hasSampleData(){return state.tasks.some(item=>item.sample)||state.history.some(item=>item.sample);}
-      function renderSettings(){$('#boardCols').value=state.board.cols;$('#boardRows').value=state.board.rows;$$('#boardPresets .preset').forEach(button=>button.classList.toggle('is-active',Number(button.dataset.rows)===state.board.rows&&Number(button.dataset.cols)===state.board.cols));const sampleBanner=$('#sampleDataBanner');if(sampleBanner)sampleBanner.hidden=!hasSampleData();}
-      function previewPlacement(id,row,col){clearPreview();const task=getTask(id);if(!task)return;hoverCell={row,col};const valid=canPlace(task,row,col);for(let r=row;r<row+task.h;r+=1)for(let c=col;c<col+task.w;c+=1){const cell=$(`.grid-cell[data-row="${r}"][data-col="${c}"]`);if(cell)cell.classList.add(valid?'preview-valid':'preview-invalid');}}
-      function clearPreview(){$$('.grid-cell').forEach(cell=>cell.classList.remove('preview-valid','preview-invalid','drop-target'));hoverCell=null;}
+      function renderSettings(){
+        $('#boardCols').value=state.board.cols;
+        $('#boardRows').value=state.board.rows;
+        $$('#boardPresets .preset').forEach(button=>{
+          const active=Number(button.dataset.rows)===state.board.rows&&Number(button.dataset.cols)===state.board.cols;
+          button.classList.toggle('is-active',active);
+          button.setAttribute('aria-pressed',String(active));
+        });
+        const sampleBanner=$('#sampleDataBanner');
+        if(sampleBanner)sampleBanner.hidden=!hasSampleData();
+      }
+      function previewBoardPoint(x,y){
+        const position=boardDropPosition(draggedTaskId,x,y);
+        if(position)previewPlacement(draggedTaskId,position.row,position.col);
+        else clearPreview();
+      }
+      function dropOnBoard(x,y){
+        const id=draggedTaskId,fromBoard=dragOrigin==='board',drag=dragLift;
+        const position=boardDropPosition(id,x,y);
+        endDrag();
+        if(!drag?.source.isConnected||!isBackupCurrent(drag.generation))return;
+        if(!position||!placeTask(id,position.row,position.col,{toast:!fromBoard}))showCompactNotice('cannotPlace');
+        else showCompactNotice();
+      }
+      function previewPlacement(id,row,col){
+        if(hoverCell?.id===id&&hoverCell.row===row&&hoverCell.col===col)return;
+        clearPreview();
+        const task=getTask(id);
+        if(!task)return;
+        // Clip to existing tracks. Invalid drops at the edge must never add implicit grid cells.
+        const guide=document.createElement('div');
+        guide.className='board-drop-guide';
+        guide.setAttribute('aria-hidden','true');
+        guide.style.gridColumn=`${Math.max(0,col)+1} / ${Math.min(state.board.cols,col+task.w)+1}`;
+        guide.style.gridRow=`${Math.max(0,row)+1} / ${Math.min(state.board.rows,row+task.h)+1}`;
+        guide.classList.toggle('is-invalid',!canPlace(task,row,col));
+        if(dragOrigin==='list'&&dragLift){
+          dragLift.lift.style.visibility='hidden';
+          guide.classList.add('from-list');
+          guide.classList.toggle('is-important',task.important);
+          const title=document.createElement('span');
+          title.className='board-task-title';
+          title.textContent=task.title;
+          guide.append(title);
+        }
+        $('#board').append(guide);
+        hoverCell={id,row,col,guide};
+      }
+      function clearPreview(){
+        hoverCell?.guide.remove();
+        hoverCell=null;
+        if(dragLift&&dragOrigin==='list')dragLift.lift.style.visibility='';
+      }
       function escapeHtml(value){return String(value).replace(/[&<>'"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));}
 
       function handleTaskAction(id,action){if(action==='details'){openTaskDetail(id);return;}if(action==='place'){autoPlaceTask(id);return;}if(action==='unplace'){unplaceTask(id);return;}if(action==='complete'){completeTask(id);return;}if(action==='edit'){openTaskDialog(id);return;}if(action==='delete'){deleteTask(id);}}
@@ -1062,6 +1432,34 @@
       function selectMobilePage(pageId){$$('.app-mobile-page').forEach(page=>page.classList.toggle('is-mobile-active',page.id===pageId));$$('.mobile-nav-item').forEach(button=>button.classList.toggle('is-active',button.dataset.page===pageId));renderBulkControls();}
       function showMobilePage(pageId){if(!window.matchMedia('(max-width:600px)').matches)return;const target=$('#'+pageId);if(!target?.classList.contains('app-mobile-page'))return;selectMobilePage(pageId);const headerHeight=$('.app-header').getBoundingClientRect().height;const top=Math.max(0,target.getBoundingClientRect().top+window.scrollY-headerHeight-8);window.scrollTo({top,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}
 
+      document.addEventListener('mousedown',event=>{
+        const element=event.target.closest('.board-task,.task-card,.history-item');
+        mouseGrab=element?{element,fromControl:Boolean(event.target.closest('button')),clientX:event.clientX,clientY:event.clientY}:null;
+      },true);
+      document.addEventListener('mouseup',()=>{mouseGrab=null;},true);
+      // dragstart targets the draggable ancestor, even when the press was on a button.
+      document.addEventListener('dragstart',event=>{
+        if(mouseGrab?.fromControl&&mouseGrab.element===event.target){
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      },true);
+      // Moving across descendants can emit only dragenter until the pointer slows down.
+      for(const type of ['dragenter','dragover'])document.addEventListener(type,event=>{
+        if(!dragLift)return;
+        if(!dragLift.source.isConnected){resetDragState();return;}
+        updateDragLift(event.clientX,event.clientY);
+        if(hoverCell&&!$('#board').contains(event.target))clearPreview();
+      },true);
+      // Recheck the snapped destination during scrolling even if the grab point stays still.
+      document.addEventListener('scroll',()=>{
+        if(dragLift&&draggedTaskId&&hoverCell)previewBoardPoint(dragLift.x,dragLift.y);
+      },true);
+      window.addEventListener('blur',interruptDrag);
+      window.addEventListener('pagehide',interruptDrag);
+      window.addEventListener('resize',interruptDrag);
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)interruptDrag();});
+      document.addEventListener('keydown',event=>{if(event.key==='Escape')interruptDrag();});
       if(window.PointerEvent){document.addEventListener('pointermove',e=>{if(touchBoardDrag&&e.pointerId===touchBoardDrag.pointerId)moveTouchBoardDrag(e);},{passive:false});document.addEventListener('pointerup',e=>{if(touchBoardDrag&&e.pointerId===touchBoardDrag.pointerId)finishTouchBoardDrag(e);},{passive:false});document.addEventListener('pointercancel',e=>{if(touchBoardDrag&&e.pointerId===touchBoardDrag.pointerId)finishTouchBoardDrag(e,true);},{passive:false});}else{document.addEventListener('touchmove',e=>{const drag=touchBoardDrag;if(!drag)return;const touch=Array.from(e.changedTouches||[]).find(item=>item.identifier===drag.pointerId)||Array.from(e.touches||[]).find(item=>item.identifier===drag.pointerId);if(touch)moveTouchBoardDrag(touchEventPoint(e,touch));},{passive:false});document.addEventListener('touchend',e=>{const drag=touchBoardDrag;if(!drag)return;const touch=Array.from(e.changedTouches||[]).find(item=>item.identifier===drag.pointerId);if(touch)finishTouchBoardDrag(touchEventPoint(e,touch));},{passive:false});document.addEventListener('touchcancel',e=>{const drag=touchBoardDrag;if(!drag)return;const touch=Array.from(e.changedTouches||[]).find(item=>item.identifier===drag.pointerId);if(touch)finishTouchBoardDrag(touchEventPoint(e,touch),true);},{passive:false});}
 
       $('#languageButton').addEventListener('click',()=>{language=language==='ja'?'en':'ja';writeStorage(languageKey,language);applyLanguage();});
@@ -1103,6 +1501,7 @@
       $('#taskDetailDuplicate').addEventListener('click',duplicateTask);
       $('#taskDetailClose').addEventListener('click',closeTaskDetail);$('#taskDetailDialog').addEventListener('cancel',e=>{e.preventDefault();closeTaskDetail();});$('#taskDetailDialog').addEventListener('click',e=>{if(Date.now()-detailOpenedAt<250)return;const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeTaskDetail();});$('#taskDetailRestore').addEventListener('click',()=>{const id=detailTaskId,source=detailSource;closeTaskDetail();if(id&&source==='history')restoreCompletedTask(id);});$('#taskDetailEdit').addEventListener('click',()=>{const id=detailTaskId,source=detailSource;closeTaskDetail();if(id&&source==='task')openTaskDialog(id);});$('#taskDetailUnplace').addEventListener('click',()=>{const id=detailTaskId,source=detailSource;closeTaskDetail();if(id&&source==='task')unplaceTask(id);});$('#taskDetailComplete').addEventListener('click',()=>{const id=detailTaskId,source=detailSource;closeTaskDetail();if(id&&source==='task')completeTask(id);});
       $('#miniBoardButton').addEventListener('click',toggleMiniBoard);$('#exportBoardImageButton').addEventListener('click',exportBoardImage);$('#compactButton').addEventListener('click',compactBoard);$('#clearBoardButton').addEventListener('click',clearBoard);
+      $('#localUrlHelp').hidden=location.protocol!=='file:';
       $$('#boardPresets .preset').forEach(button=>button.addEventListener('click',()=>resizeBoard(Number(button.dataset.rows),Number(button.dataset.cols))));
       $('#applyBoardSizeButton').addEventListener('click',()=>resizeBoard(clampInt($('#boardRows').value,3,16,0),clampInt($('#boardCols').value,3,16,0)));
       $('#outputFilename').addEventListener('blur',normalizedFilenameBase);$('#exportButton').addEventListener('click',exportBackup);$('#copyBackupUrlButton').addEventListener('click',copyBackupUrl);$('#importButton').addEventListener('click',()=>$('#importFile').click());$('#importFile').addEventListener('change',async e=>{const file=e.target.files?.[0];e.target.value='';if(file)await importBackup(file);});$('#clearSampleButton').addEventListener('click',clearSampleData);$('#resetButton').addEventListener('click',resetAll);

@@ -57,6 +57,23 @@ async function checkListSize(page, label) {
   await page.keyboard.press('Escape');
 }
 
+async function checkSettings(page, label) {
+  const settings = page.locator('#settingsPage');
+  assert.ok(await settings.evaluate(fits), label + ': settings fit the panel');
+  assert.ok(await settings.locator('#localUrlHelp').isVisible(), label + ': warn about the file path on file URLs');
+  const controls = settings.locator('button, input:not([type="file"])');
+  assert.deepEqual(await controls.evaluateAll(items => items.filter(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.width < 44 || rect.height < 44 || rect.left < 0 || rect.right > innerWidth ||
+      (el.tagName === 'BUTTON' && el.scrollWidth > el.clientWidth + 1);
+  }).map(el => el.id || el.textContent)), [], label + ': settings controls fit and have 44px targets');
+  assert.equal(await settings.locator('#boardPresets [aria-pressed="true"]').textContent(), '5 × 5', label);
+  for (const id of ['copyBackupUrlButton', 'resetButton']) {
+    const description = await settings.locator('#' + id).getAttribute('aria-describedby');
+    assert.ok(description && await settings.locator('#' + description).isVisible(), label + ': visible warning for ' + id);
+  }
+}
+
 async function checkRestoreAndCompact(page, mobile, label) {
   // This layout fits, but packing by area alone strands the tall task.
   const tasks = [[2, 2, 0, 0], [1, 3, 0, 2], [2, 2, 2, 0]].map(([w, h, row, col], i) => ({
@@ -70,6 +87,7 @@ async function checkRestoreAndCompact(page, mobile, label) {
   const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('task-packing:state-v1')));
   const before = await stored();
   if (mobile) await page.locator('[data-page="settingsPage"]').tap();
+  await checkSettings(page, label);
   const review = async () => {
     await page.locator('#importButton').focus();
     await page.locator('#importFile').setInputFiles(file);
@@ -84,6 +102,7 @@ async function checkRestoreAndCompact(page, mobile, label) {
   await page.locator('#appConfirmOk').press('Enter');
   const restored = await stored();
   assert.deepEqual(restored.board, state.board, label + ': accepted backup');
+  assert.equal(await page.locator('#boardPresets [aria-pressed="true"]').textContent(), '4 × 4', label + ': restored size selected');
   if (mobile) await page.locator('[data-page="boardPage"]').tap();
   const compact = page.locator('#compactButton');
   await compact.press('Enter');
@@ -92,6 +111,36 @@ async function checkRestoreAndCompact(page, mobile, label) {
   await compact.press('Enter');
   await page.locator('#appToastAction').press('Enter');
   assert.deepEqual(await stored(), restored, label + ': no-op Compact preserves the preceding Undo');
+
+  // Grab the middle cell of the 1×3 tile. Moving to the last column, row 3 must put its top at row 2.
+  const tile = page.locator('#board [data-task-id="board-1"]');
+  await tile.evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}));
+  const rect = await tile.boundingBox();
+  const center = (row, col) => page.locator(`#board [data-row="${row}"][data-col="${col}"]`).evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return {x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2)};
+  });
+  const start = await center(1, 2), invalid = await center(1, 1), end = await center(2, 3);
+  const cdp = mobile && await page.context().newCDPSession(page);
+  const touch = (type, point) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: point ? [point] : []});
+  if (mobile) await touch('touchStart', start);
+  else { await page.mouse.move(start.x, start.y); await page.mouse.down(); }
+  if (mobile) await touch('touchMove', invalid);
+  else await page.mouse.move(invalid.x, invalid.y, {steps: 4});
+  await page.locator('.board-drop-guide.is-invalid').waitFor({timeout:3000});
+  if (mobile) await touch('touchMove', end);
+  else await page.mouse.move(end.x, end.y, {steps: 4});
+  await page.locator('.board-drop-guide:not(.is-invalid)').waitFor({timeout:3000});
+  const lift = await page.locator('.drag-lift').boundingBox();
+  assert.ok(lift && Math.abs(lift.x - rect.x - end.x + start.x) < 2 && Math.abs(lift.y - rect.y - end.y + start.y) < 2, label + ': held tile follows original grab point');
+  assert.ok(Math.abs(lift.width - rect.width) < 1 && Math.abs(lift.height - rect.height) < 1, label + ': original tile size');
+  assert.deepEqual(await stored(), restored, label + ': drag preview does not edit the board');
+  if (mobile) { await touch('touchCancel'); await cdp.detach(); }
+  else await page.mouse.up();
+  await page.waitForFunction(() => !document.querySelector('.drag-lift, .board-drop-guide, .dragging'), null, {timeout: 3000});
+  assert.equal(await page.locator('.drag-lift, .board-drop-guide, .dragging').count(), 0, label + ': drag visuals cleared');
+  const moved = (await stored()).tasks[1];
+  assert.deepEqual([moved.row, moved.col], mobile ? [0, 2] : [1, 3], label + ': touch cancellation or off-center mouse drop');
 }
 
 async function checkBoardAdd(page, language, label) {
