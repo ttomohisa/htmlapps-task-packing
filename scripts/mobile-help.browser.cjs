@@ -45,6 +45,18 @@ async function checkBoardAdd(page, language, label) {
     return r.height > 0 && r.top >= document.querySelector('#taskForm .dialog-head').getBoundingClientRect().bottom
       && r.bottom <= document.querySelector('#taskForm .dialog-actions').getBoundingClientRect().top;
   }), label + ': no-fit message visible between sticky controls');
+  // Exercise a quick resubmission before the next paint. A deferred Width focus used to hide the error.
+  await page.evaluate(async () => {
+    document.querySelector('#sizePresets [data-custom]').click();
+    document.querySelector('#taskTitleInput').focus();
+    document.querySelector('#taskForm').requestSubmit();
+    await new Promise(resolve => requestAnimationFrame(resolve));
+  });
+  assert.ok(await error.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return document.activeElement.id === 'saveTaskButton' && [r.top + 1, r.bottom - 1].every(y =>
+      el.contains(document.elementFromPoint(r.x + r.width / 2, y)));
+  }), label + ': custom size cannot steal focus or hide validation after a quick retry');
   await page.setViewportSize({ width: 320, height: 568 });
   await page.locator('#sizePresets [data-w="2"][data-h="1"]').tap();
   assert.equal(await error.isVisible(), false, label + ': stale error cleared');

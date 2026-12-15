@@ -872,9 +872,13 @@
         error.textContent=reason?t(reason):'';
         if(reason&&$('#taskDialog').dataset.destination==='board'){
           // Keep validation in view above the sticky submit row, including after Enter in the title.
-          $('#saveTaskButton').focus({preventScroll:true});
-          const content=$('#taskFormContent');
+          const save=$('#saveTaskButton'),content=$('#taskFormContent');
+          save.focus({preventScroll:true});
           content.scrollTop=content.scrollHeight;
+          // Firefox may still scroll a previously focused input into view before the next paint.
+          requestAnimationFrame(()=>{
+            if(document.activeElement===save&&error.dataset.reason===reason)content.scrollTop=content.scrollHeight;
+          });
         }
       }
       function openTaskDialog(id=null,draft=null,{destination='list'}={}){
@@ -958,7 +962,20 @@
       $('#taskNoteInput').addEventListener('focus',e=>{
         if($('#taskDialog').dataset.destination==='board')e.currentTarget.scrollIntoView({block:'nearest'});
       });
-      $$('#sizePresets .size-preset').forEach(button=>button.addEventListener('click',()=>{if(button.dataset.custom){setCustomSizeVisible(true);$$('#sizePresets .size-preset[data-w]').forEach(item=>item.classList.remove('is-active'));button.classList.add('is-active');requestAnimationFrame(()=>$('#taskWidthInput').focus());return;}$('#taskWidthInput').value=button.dataset.w;$('#taskHeightInput').value=button.dataset.h;updateSizePresetState();}));
+      $$('#sizePresets .size-preset').forEach(button=>button.addEventListener('click',()=>{
+        if(button.dataset.custom){
+          setCustomSizeVisible(true);
+          $$('#sizePresets .size-preset[data-w]').forEach(item=>item.classList.remove('is-active'));
+          button.classList.add('is-active');
+          // A later focus can scroll Board validation out of view after a fast submit.
+          if($('#taskDialog').dataset.destination==='board')$('#taskWidthInput').focus();
+          else requestAnimationFrame(()=>$('#taskWidthInput').focus());
+          return;
+        }
+        $('#taskWidthInput').value=button.dataset.w;
+        $('#taskHeightInput').value=button.dataset.h;
+        updateSizePresetState();
+      }));
       $('#taskWidthInput').addEventListener('input',updateSizePresetState);$('#taskHeightInput').addEventListener('input',updateSizePresetState);
       $('#importantFilterButton').addEventListener('click',()=>{importantOnly=!importantOnly;renderTaskList();});
       $('#taskSearch').addEventListener('input',renderTaskList);$$('.filter-chip[data-filter]').forEach(button=>button.addEventListener('click',()=>{filter=button.dataset.filter;renderTaskList();}));$$('.task-view-button').forEach(button=>button.addEventListener('click',()=>setTaskViewMode(button.dataset.view)));
