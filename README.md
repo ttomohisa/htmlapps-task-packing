@@ -129,7 +129,7 @@ Use JSON for sensitive tasks, long backups, or transfers from a local HTML file.
 
 Enter a filename under **Board & data** and choose **Save JSON**. The app adds the `.json` extension. To restore it, choose **Restore JSON** and select the file. Compare the task counts, history counts and board dimensions. **Cancel** keeps your data. **Restore** replaces it rather than merging the two, so save a copy first if you need one.
 
-If another tab changes the saved data, reload and review the backup again before restoring.
+If another tab changes the saved data, reload and review the backup again before restoring. If the browser cannot save a confirmed JSON or URL restore, Task Packing tells you and leaves your current data unchanged.
 
 Backups use schema version `1` and contain the board dimensions, active task order, task sizes, Important flags, valid placements, notes, and completion history.
 

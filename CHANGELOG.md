@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Save a confirmed JSON or URL backup before replacing the working board. If the browser refuses the write, keep the current data and Undo, and show a localized failure message instead of reporting a successful restore.
+
 ## 1.1.0
 
 - Keep the grabbed point under the pointer while dragging. Show the proposed board position with a solid outline or mark invalid positions with a dashed, hatched outline.
