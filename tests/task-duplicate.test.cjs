@@ -41,14 +41,14 @@ function boot(input = saved(), language = 'en', { lists = false, mobile = false 
   const document = { activeElement: null, body: new Element(), documentElement: {}, createElement: () => new Element(), querySelectorAll: selector => $$(selector) };
   const $ = selector => { const el = selector === '#sizePresets .size-preset[data-custom]' ? all.find(el => el.dataset.custom) : nodes.get(selector.slice(1)); assert.ok(el, `Missing DOM node ${selector}`); return el; };
   const $$ = selector => all.filter(el => { if (selector.includes('.size-preset')) return selector.includes('[data-w]') ? el.dataset.w : selector.includes('[data-custom]') ? el.dataset.custom : el.dataset.w || el.dataset.custom; if (selector.startsWith('.filter-chip')) return el.classList.contains('filter-chip') && (!selector.includes('[data-filter]') || el.dataset.filter); if (selector === '.task-view-button') return el.classList.contains('task-view-button'); const attr = selector.match(/^\[data-([\w-]+)\]$/); return attr ? el.dataset[attr[1].replace(/-([a-z])/g, (_, char) => char.toUpperCase())] !== undefined : false; });
-  const context = vm.createContext({ $, $$, document, Date: class extends Date { static now() { return ++now; } }, crypto: { randomUUID: () => `copy-${++nextId}` }, requestAnimationFrame: fn => fn(), window: { matchMedia: () => ({ matches: mobile }) }, localStorage: { getItem: key => key === 'task-packing:state-v1' ? stored : preferences.get(key) ?? null, setItem: (key, value) => { if (key === 'task-packing:state-v1') stored = value; else preferences.set(key,value); } }, AppConfirm: { ask: async () => true }, showToast: (message, options = {}) => { toast = { message, ...options }; }, APP_CONFIG: config, BUILD_MANIFEST: {}, renderAll() {}, renderTaskList() {}, renderMiniBoard() {}, renderMiniBoardButton() {}, renderHistory() {}, renderBoard() {}, renderSettings() {}, renderPanelCollapse() {}, renderBulkControls() {}, endDrag() {}, detectLanguage: () => language, resetDragState() {}, setBulkMode() {}, AppToast: { dismiss() { toast=null; }, pauseUndo() { return () => {}; } }, location: { hash: '' }, clearBackupHash() {}, supportsCompressedUrlBackup: () => true, decodeBackupPayload: async () => ({}), console });
-  const functions = ['t','readStorage','writeStorage','sampleBlueprintIndex','migrateLegacySamples','normalizeState','clampInt','saveState','snapshot','restoreSnapshot','uid','isPlaced','getTask','area','occupancy','findFirstFit','canPlace','sanitizePlacements','getDetailTask','openTaskDetail','closeTaskDetail','renderTaskDetail','escapeHtml','isPresetSize','setCustomSizeVisible','selectMobilePage','setTaskFormError','openTaskDialog','closeTaskDialog','updateSizePresetState','submitTask','completeTask','restoreCompletedTask','hasSampleData','clearSampleData','backupData','importBackup','duplicateTask','undoMiniCompletion','validateBackup','applyBackupState','restoreBackupFromUrl','resetAll','reorderTask','moveTaskToEnd'];
+  const context = vm.createContext({ $, $$, document, Date: class extends Date { static now() { return ++now; } }, crypto: { randomUUID: () => `copy-${++nextId}` }, requestAnimationFrame: fn => fn(), window: { matchMedia: () => ({ matches: mobile }) }, localStorage: { getItem: key => key === 'task-packing:state-v1' ? stored : preferences.get(key) ?? null, setItem: (key, value) => { if (key === 'task-packing:state-v1') stored = value; else preferences.set(key,value); } }, AppConfirm: { ask: async () => true }, showToast: (message, options = {}) => { toast = { message, ...options }; }, APP_CONFIG: config, BUILD_MANIFEST: {}, renderAll() {}, renderTaskList() {}, renderMiniBoard() {}, renderMiniBoardButton() {}, renderHistory() {}, renderBoard() {}, renderSettings() {}, renderPanelCollapse() {}, renderBulkControls() {}, endDrag() {}, detectLanguage: () => language, resetDragState() {}, setBulkMode() {}, AppToast: { dismiss() { toast=null; }, dismissPassive() { if(!toast?.onAction)toast=null; }, pauseUndo() { return () => {}; } }, location: { hash: '' }, clearBackupHash() {}, supportsCompressedUrlBackup: () => true, decodeBackupPayload: async () => ({}), console });
+  const functions = ['t','readStorage','writeStorage','sampleBlueprintIndex','migrateLegacySamples','normalizeState','clampInt','persistState','saveState','snapshot','restoreSnapshot','uid','isPlaced','getTask','area','occupancy','findFirstFit','canPlace','sanitizePlacements','getDetailTask','openTaskDetail','closeTaskDetail','renderTaskDetail','escapeHtml','isPresetSize','setCustomSizeVisible','selectMobilePage','setTaskFormError','openTaskDialog','closeTaskDialog','updateSizePresetState','submitTask','completeTask','restoreCompletedTask','hasSampleData','clearSampleData','backupData','importBackup','duplicateTask','undoMiniCompletion','validateBackup','setBackupRestoreNotice','applyBackupState','restoreBackupFromUrl','resetAll','reorderTask','moveTaskToEnd'];
   functions.push('planPlacements','autoPlaceTask','compactBoard','planCompact','showCompactNotice');
   Object.assign(context, { clearTimeout, setTimeout: (...args) => setTimeout(...args).unref() });
   functions.push('reviewBackup','isBackupCurrent');
   if (lists) functions.push('renderBoard','largestFreeRectangle','renderTaskList','renderHistory','renderTaskFilters','renderAll','renderBulkControls','setBulkMode','toggleBulkTask','setTaskViewMode','applyLanguage');
   const lines = html.split('\n');
-  const source = functions.map(name => { const start = lines.findIndex(line => new RegExp(`^      (?:async )?function ${name}\\(`).test(line)); if (start < 0) return ''; let end = start + 1; if (['renderTaskList','renderBoard','setTaskFormError','openTaskDialog','compactBoard','planCompact','showCompactNotice','reviewBackup','isBackupCurrent','importBackup','restoreBackupFromUrl','saveState'].includes(name)) while (end < lines.length && !/^      (?:async )?function /.test(lines[end])) end++; return lines.slice(start, end).join('\n'); }).join('\n');
+  const source = functions.map(name => { const start = lines.findIndex(line => new RegExp(`^      (?:async )?function ${name}\\(`).test(line)); if (start < 0) return ''; let end = start + 1; if (['renderTaskList','renderBoard','setTaskFormError','openTaskDialog','compactBoard','planCompact','showCompactNotice','reviewBackup','isBackupCurrent','importBackup','restoreBackupFromUrl','persistState','saveState','setBackupRestoreNotice','applyBackupState'].includes(name)) while (end < lines.length && !/^      (?:async )?function /.test(lines[end])) end++; return lines.slice(start, end).join('\n'); }).join('\n');
   const translations = html.slice(html.indexOf('const translations='), html.indexOf('const $='));
   vm.runInContext(`${translations}\nlet language=${JSON.stringify(language)},state=${JSON.stringify(input)},editingTaskId=null,detailTaskId=null,detailSource='task',detailOpenedAt=0,lastMiniCompletedId=null,lastMiniCompletedTask=null,bulkSelectedIds=new Set(),backupRestoreGeneration=0;const storageKey='task-packing:state-v1',languageKey='task-packing:language',taskViewKey='task-packing:task-list-view';\n${lines.find(line => line.startsWith('      const initialState='))}\n${source}\n${lines.filter(line => /^      let (?:filter|importantOnly|taskViewMode|bulkMode|lastMiniCompletedIndex)=/.test(line)).join('\n')}\nlet savedStateRaw=readStorage(storageKey);\nstate=normalizeState(state);`, context);
   for (const line of lines.filter(line => line.trimStart().startsWith("$('#addTaskButton').addEventListener") || line.trimStart().startsWith("$('#taskForm').addEventListener") || line.trimStart().startsWith("$('#taskDetailClose').addEventListener") || line.trimStart().startsWith("$('#taskDetailDuplicate').addEventListener") || line.trimStart().startsWith("$('#taskDialog').addEventListener"))) vm.runInContext(line, context);
@@ -296,6 +296,68 @@ test('a long review does not use up the main Undo timer or make it permanent aft
   assert.equal(app.run('timers.size'),1);
   app.el('appToastAction').dispatch('click');
   assert.deepEqual(app.state(),initial);
+});
+
+for (const language of ['ja','en']) for (const source of ['JSON','URL']) {
+  test(language+' '+source+' restore leaves storage, working export and Undo intact when the browser rejects the write',async()=>{
+    const current=saved([task(),task({id:'other',row:null,col:null})]);
+    const app=boot(current,language);
+    const toast=html.slice(html.indexOf('const AppToast='),html.indexOf('const AppConfirm='));
+    app.run('let serial=0, timers=new Map();function setTimeout(fn){timers.set(++serial,fn);return serial}function clearTimeout(id){timers.delete(id)}'+toast);
+    app.run("completeTask('other',{source:'mini'});importantOnly=true;bulkSelectedIds.add('original')");
+    const before=app.state(),raw=app.run('localStorage.getItem(storageKey)');
+    const replacement=plain({...saved([task({id:'replacement',title:'Different title',note:'Different note',col:2,w:3})],[task({id:'new-history',completedAt:5000,row:undefined,col:undefined})]),board:{rows:3,cols:7}});
+    app.run(`let rejectedWrites=[]; const originalSetItem=localStorage.setItem;
+      localStorage.setItem=(key,value)=>{
+        if(key!==storageKey)return originalSetItem(key,value);
+        rejectedWrites.push(value);const error=new Error('Write rejected');error.name='QuotaExceededError';throw error;
+      };`);
+    const {decide}=await openReview(app,replacement,source);
+    const generation=app.run('backupRestoreGeneration');
+    await decide(true);
+    assert.deepEqual(plain(app.run('rejectedWrites.map(value=>JSON.parse(value))')),[replacement]);
+    assert.equal(app.run('localStorage.getItem(storageKey)'),raw);
+    assert.equal(app.run('savedStateRaw'),raw);
+    assert.deepEqual(app.state(),before);
+    assert.deepEqual(plain(app.run('backupData().state')),before);
+    assert.equal(app.run('backupRestoreGeneration'),generation);
+    assert.equal(app.run('importantOnly'),true);
+    assert.deepEqual(plain(app.run('[...bulkSelectedIds]')),['original']);
+    assert.equal(app.run('lastMiniCompletedId'),'other');
+    assert.equal(app.el('backupRestoreNotice').hidden,false);
+    assert.match(app.el('backupRestoreNoticeMessage').textContent,language==='ja'?/保存できなかった.*変更していません/:/Could not save.*unchanged/);
+    assert.doesNotMatch(app.el('appToastMessage').textContent,/Backup restored|バックアップを復元しました/);
+    assert.equal(app.el('appToastAction').hidden,false);
+    assert.equal(app.run('timers.size'),1,'The preceding Undo resumes after failed restore');
+    app.run('localStorage.setItem=originalSetItem');
+    app.el('appToastAction').dispatch('click');
+    assert.deepEqual(app.state(),current);
+    assert.deepEqual(app.stored(),current);
+
+    const retry=await openReview(app,replacement,source);
+    await retry.decide(true);
+    assert.deepEqual(app.state(),replacement);
+    assert.deepEqual(app.stored(),replacement);
+    assert.equal(app.el('backupRestoreNotice').hidden,true);
+    assert.equal(app.el('appToastMessage').textContent,language==='ja'?'バックアップを復元しました':'Backup restored');
+  });
+}
+
+test('an immediately following failed restore clears the previous passive success toast',async()=>{
+  const app=boot();
+  const toast=html.slice(html.indexOf('const AppToast='),html.indexOf('const AppConfirm='));
+  app.run(toast);
+  const middle=saved([task({id:'success',title:'Successfully restored'})]);
+  await importData(app,backup(middle));
+  assert.equal(app.el('appToastMessage').textContent,'Backup restored');
+  assert.ok(app.el('appToast').classList.contains('show'));
+  app.run(`localStorage.setItem=()=>{throw new Error('Storage write rejected');};`);
+  const {decide}=await openReview(app,saved([]));
+  await decide(true);
+  assert.equal(app.el('backupRestoreNotice').hidden,false);
+  assert.equal(app.el('appToast').classList.contains('show'),false);
+  assert.deepEqual(app.state(),middle);
+  assert.deepEqual(app.stored(),middle);
 });
 
 test('a Mini board completion during JSON review wins even after Restore is pressed',async()=>{
