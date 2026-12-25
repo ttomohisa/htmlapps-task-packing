@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Place the version and app license in the desktop footer. Make version details, source and the license available offline in Help on phones and desktops.
+- Add a version-only copy action with a manual fallback when clipboard access is denied.
+
 ## 1.1.1
 
 - Save a confirmed JSON or URL backup before replacing the working board. If the browser refuses the write, keep the current data and Undo, and show a localized failure message instead of reporting a successful restore.

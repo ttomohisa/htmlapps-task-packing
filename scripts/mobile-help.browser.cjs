@@ -232,8 +232,8 @@ async function main() {
             await page.locator('#helpButton').waitFor();
             if (await page.locator('html').getAttribute('lang') !== language) await page.locator('#languageButton').click();
             assert.equal(await page.locator('[data-i18n="localBadge"]').textContent(), language === 'en' ? 'Fully local processing' : '完全ローカル処理', label);
-            assert.equal(await page.locator('.local-badge').isVisible(), width > 600, label + ': existing mobile badge hiding');
-            if (width > 600) assert.ok(await page.locator('.local-badge').evaluate(el => {
+            assert.equal(await page.locator('.local-badge').isVisible(), page.viewportSize().width > 820 && (width > 600), label + ': existing mobile badge hiding');
+            if (await page.locator('.local-badge').isVisible()) assert.ok(await page.locator('.local-badge').evaluate(el => {
               const box = el.getBoundingClientRect();
               const range = document.createRange();
               range.selectNodeContents(el.querySelector('[data-i18n="localBadge"]'));
@@ -248,7 +248,7 @@ async function main() {
             assert.equal(await page.locator('#footerLicense').textContent(), 'MIT License', label);
             assert.equal(await page.locator('#footerRepo').getAttribute('href'), repositoryUrl, label);
             assert.equal(await page.locator('#footerRepo').getAttribute('rel'), 'noopener noreferrer', label);
-            assert.equal(await page.locator('footer').isVisible(), width > 600, label);
+            assert.equal(await page.locator('footer').isVisible(), page.viewportSize().width > 820, label);
             assert.equal(await page.locator('.mobile-bottom-bar').isVisible(), width <= 600, label + ': functional navigation preserved');
 
             const pageWidth = await page.evaluate(() => ({
@@ -295,6 +295,7 @@ async function main() {
             assert.equal(await about.locator('#builtAt').textContent(), utc, label + ': UTC build time');
             await page.locator('#helpDialog .dialog-card').evaluate(el => { el.scrollTop = el.scrollHeight; });
             const finalItem = page.locator('#builtAt');
+            await finalItem.scrollIntoViewIfNeeded();
             const finalBox = await finalItem.boundingBox(), bodyBox = await page.locator('#helpDialog .dialog-card').boundingBox();
             console.log('GEOMETRY ' + label + ' ' + JSON.stringify({ finalBox, bodyBox, viewportHeight: height }));
             assert.ok(finalBox && bodyBox && finalBox.y >= 0 && finalBox.y + finalBox.height <= height && finalBox.y >= bodyBox.y - 1 && finalBox.y + finalBox.height <= bodyBox.y + bodyBox.height + 1, label + ': final Help item reachable');

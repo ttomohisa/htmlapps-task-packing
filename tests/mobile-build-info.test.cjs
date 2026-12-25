@@ -6,7 +6,7 @@ const html = readFileSync(resolve(__dirname, process.env.TASK_PACKING_HTML || '.
 
 test('version, license and UTC build fields belong to the final Help disclosure', () => {
   const help = html.match(/<dialog id="helpDialog"[^>]*>([\s\S]*?)<\/dialog>/)[1];
-  const about = help.match(/<details class="help-build-info">([\s\S]*)<\/details>\s*(?:<!--[^]*?-->\s*)?<\/div>\s*<\/div>\s*$/);
+  const about = help.match(/<details data-bk-about class="help-build-info">([\s\S]*)<\/details>\s*(?:<!--[^]*?-->\s*)?<\/div>\s*<\/div>\s*$/);
   assert.ok(about, 'App info must be the last Help section and collapsed by default');
   assert.match(about[1], /<summary>[\s\S]*?class="about-icon"[\s\S]*?data-i18n="buildInfo"[\s\S]*?<\/summary>/);
   for (const id of ['buildVersion', 'appLicense', 'builtAt', 'appLicenseText']) {

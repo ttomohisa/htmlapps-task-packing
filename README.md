@@ -62,7 +62,7 @@ The core app does not require a local web server. The optional **Mini board** de
 
 Use **EN / JA** to switch languages without losing your search or saved data. Open **? → How to use & notes** for privacy and backup guidance. Expand **About this app** at the end for the version, MIT license and UTC build time. Close Help with **×**, Escape, or a click outside the dialog.
 
-On desktop, the footer shows the version, MIT license and GitHub link. On screens up to 600px wide, the footer and **Fully local processing** badge are hidden. Use the bottom tabs to switch panels.
+On desktop, the footer shows the version, MIT license and GitHub link. On screens up to 820px wide, the footer and **Fully local processing** badge are hidden. Use the bottom tabs to switch panels.
 
 1. Choose **Add** in the task list or, on a phone, **Add task** at the top right of the Board. Enter a title.
 2. Choose XS–XL or select **Other** to enter a width and height of 1–8 cells each. The fields stay open as you type, even if the numbers match a preset. Select XS–XL to hide them.
@@ -234,3 +234,7 @@ Licensed under the [MIT License](LICENSE).
 ### Regression tests
 
 Use Node.js 20 or newer. Run `scripts/check-repository.ps1` first, then `node --test`. The full suite reads the generated `dist/index.html`. The PowerShell script runs the dependency-free task behavior tests before building and verifying both HTML variants, then checks brand representations and modal contracts across source and readable releases. The PR preview also runs `scripts/mobile-help.browser.cjs` and `scripts/list-drag.browser.cjs` in Chromium. See [VERIFY_OFFLINE.md](VERIFY_OFFLINE.md) for manual checks.
+
+## Version and licensing
+
+In Help, open **About this app** for the version, UTC build time, full app license and source address. This works even in a saved HTML file with no connection. **Copy version info** copies only public build details. Input and filenames stay out of the clipboard.
