@@ -41,11 +41,28 @@ def package():
     for key, expected in [(b"APP_CONFIG", config), (b"BUILD_MANIFEST", manifest)]:
         match = re.search(rb"const " + key + rb" = (.+);", html)
         check(match and json.loads(match[1]) == expected, "Embedded metadata mismatch: " + key.decode())
-    # The separately committed download may have been built at a different time.
-    def normalized(data):
-        return re.sub(rb'"generatedAtUtc":"[^"]+"', b'"generatedAtUtc":""', data)
+    # The committed download cannot embed its own SHA. Check each About
+    # value against the corresponding build, then compare every other byte.
+    def normalized(data, revision):
+        data = data.replace(b"\r\n", b"\n")
+        stamp = re.findall(rb'"generatedAtUtc":"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z)"', data)
+        check(len(stamp) == 1, "Expected a single UTC build timestamp")
+        built = b'data-built="' + stamp[0][:16].replace(b"T", b" ") + b' UTC"'
+        project = ("https://github.com/" + REPO).encode()
+        source = project + (b"/tree/" + revision.encode() if revision else b"")
+        attr = b'data-revision="' + revision.encode() + b'"'
+        def link(url):
+            return b'<a data-bk-source href="' + url + b'" rel="noopener noreferrer" target="_blank">' + url + b'</a>'
+        check(data.count(built) == data.count(attr) == data.count(link(source)) == 1,
+              "Invalid build identity in application information")
+        return (data.replace(built, b'data-built=""').replace(attr, b'data-revision=""')
+                .replace(link(source), link(project)).replace(stamp[0], b"__BUILD_UTC__", 1))
 
-    check(normalized(html) == normalized((ROOT / "task-packing.html").read_bytes()),
+    revision = os.getenv("GITHUB_SHA") if os.getenv("GITHUB_ACTIONS") == "true" else ""
+    if not revision and b'data-revision=""' not in html:
+        from subprocess import check_output
+        revision = check_output(["git", "rev-parse", "HEAD"], cwd=ROOT).decode().strip()
+    check(normalized(html, revision) == normalized((ROOT / "task-packing.html").read_bytes(), ""),
           "Rebuild the checked-in task-packing.html from dist/index.html")
     payload = re.search(rb'id="self-extract-payload"[^>]*>([^<]+)</script>', wrapper)
     compressed = base64.b64decode(payload[1], validate=True)
