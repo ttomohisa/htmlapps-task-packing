@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2 - 2026-12-26
+
+- Separate board details and completion buttons and hide decorative grid cells from assistive technology.
+
 ## Unreleased
 
 - Place the version and app license in the desktop footer. Make version details, source and the license available offline in Help on phones and desktops.
