@@ -388,10 +388,27 @@ test('successful JSON restore dismisses stale task drafts, details, and Mini Und
   const app=boot();app.run("completeTask('original',{source:'mini'})");app.duplicate('original','history');const replacement=saved([],[task({title:'Imported replacement',completedAt:9000,row:undefined,col:undefined})]);await importData(app,backup(replacement));assert.equal(app.el('taskDialog').open,false);assert.equal(app.el('taskDetailDialog').open,false);assert.equal(app.run('undoMiniCompletion()'),false);assert.equal(app.toast().onAction,undefined);assert.deepEqual(app.state(),plain(replacement));
 });
 
-test('board Enter/Space opens details only when the tile itself has focus',()=>{
-  const line=html.split('\n').find(line=>line.includes("block.addEventListener('keydown'"));let handler,opened=0;const block={addEventListener(type,fn){handler=fn}};vm.runInNewContext(line,{block,task:{id:'tile'},openTaskDetail(){opened++}});
-  for(const key of ['Enter',' ']){const nested={key,target:{},currentTarget:block,preventDefault(){this.defaultPrevented=true}};handler(nested);assert.equal(nested.defaultPrevented,undefined);assert.equal(opened,0);const direct={key,target:block,currentTarget:block,preventDefault(){this.defaultPrevented=true}};handler(direct);assert.equal(direct.defaultPrevented,true);assert.equal(opened,1);opened=0;}
+test('board details and completion use independent native buttons',()=>{
+  const line=html.split('\n').find(line=>line.includes('block.innerHTML=') && line.includes('board-task-complete'));
+  assert.match(line, /<button type="button" class="board-task-detail"[\s\S]*<\/button><button class="board-task-complete" type="button"/);
+  assert.doesNotMatch(html, /block\.addEventListener\('keydown'|block\.setAttribute\('role','button'/);
+  let open, finish, completed=0, opened=0;
+  const block = {
+    addEventListener(type,fn){ if(type==='click')open=fn; },
+    querySelector(selector){ assert.equal(selector,'.board-task-complete');return {addEventListener(type,fn){if(type==='click')finish=fn}}; }
+  };
+  const handlers=html.split('\n').filter(s=>s.includes("block.querySelector('.board-task-complete').addEventListener")||s.includes("block.addEventListener('click'")).join('\n');
+  vm.runInNewContext(handlers,{block,task:{id:1},lastBoardDragEndedAt:0,openTaskDetail(){opened++},completeTask(){completed++}});
+  for (const key of ['Enter',' ']) {
+    let stopped=false;
+    finish({key,stopPropagation(){stopped=true}});
+    assert.equal(stopped,true);
+    assert.equal(completed,opened+1);
+    open({key});
+    assert.equal(opened,completed);
+  }
 });
+
 
 test('Mini Undo dismisses an older main toast snapshot rather than replaying it over newer state',()=>{
   const app=boot(saved([task({id:'a'}),task({id:'b',row:null,col:null})]));app.run("completeTask('a',{source:'mini'})");app.run("completeTask('b')");assert.equal(typeof app.toast().onAction,'function');app.run('undoMiniCompletion()');assert.ok(app.state().tasks.some(x=>x.id==='a'));assert.equal(app.toast(),null);
