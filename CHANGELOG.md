@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.4 - 2026-12-28
+
+- If another tab changed the board, a warning prevents overwriting those changes and lets you download the current draft as JSON.
+
 ## 1.1.3 - 2026-12-27
 
 - The board warns you if edits or placements cannot be saved. Keep the tab open and retry or export a JSON backup.
