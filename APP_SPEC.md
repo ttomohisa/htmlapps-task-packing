@@ -167,3 +167,7 @@ Separate board details and completion buttons and hide decorative grid cells fro
 ## v1.1.3 — Interaction requirements
 
 The board warns you if edits or placements cannot be saved. Keep the tab open and retry or export a JSON backup.
+
+## v1.1.4 — Interaction requirements
+
+If another tab changed the board, a warning prevents overwriting those changes and lets you download the current draft as JSON.
