@@ -242,3 +242,7 @@ In Help, open **About this app** for the version, UTC build time, full app licen
 ## v1.1.2
 
 Separate board details and completion buttons and hide decorative grid cells from assistive technology.
+
+## v1.1.3
+
+The board warns you if edits or placements cannot be saved. Keep the tab open and retry or export a JSON backup.

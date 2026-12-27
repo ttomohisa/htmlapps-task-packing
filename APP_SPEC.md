@@ -163,3 +163,7 @@ On desktop, show the local-processing badge beside the lead. The footer shows th
 ## v1.1.2 — Interaction requirements
 
 Separate board details and completion buttons and hide decorative grid cells from assistive technology.
+
+## v1.1.3 — Interaction requirements
+
+The board warns you if edits or placements cannot be saved. Keep the tab open and retry or export a JSON backup.

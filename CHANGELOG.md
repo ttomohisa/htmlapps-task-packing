@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3 - 2026-12-27
+
+- The board warns you if edits or placements cannot be saved. Keep the tab open and retry or export a JSON backup.
+
 ## 1.1.2 - 2026-12-26
 
 - Separate board details and completion buttons and hide decorative grid cells from assistive technology.
